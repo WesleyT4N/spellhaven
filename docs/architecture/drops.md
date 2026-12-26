@@ -4,8 +4,8 @@
 
 ```mermaid
 flowchart TD
-  take["stepMonsters (a kill's drops), stepGather (gathering),<br/>stepGarden (a harvest), stepTimber (a felling)"] --> spill["spill(world, events, item, count, x, y, from?, delay?):<br/>up to MAX_PIECES pieces into world.drops.list,<br/>the count shared between them (dropped)"]
-  spill --> sd["stepDrops, after stepTimber:<br/>only the pieces in the mage's area move"]
+  take["stepMonsters (a kill's drops), stepGather (gathering),<br/>stepGarden (a harvest), stepFeatures (a tree felled, a rock broken)"] --> spill["spill(world, events, item, count, x, y, from?, delay?):<br/>up to MAX_PIECES pieces into world.drops.list,<br/>the count shared between them (dropped)"]
+  spill --> sd["stepDrops, after stepFeatures:<br/>only the pieces in the mage's area move"]
   sd --> air["in the air: GRAVITY pulls it down,<br/>it slides along the ground's free tiles"]
   air -- "touches the ground" --> land["drop-landed (bounce 1, 2, ...)<br/>bounces again, or comes to rest<br/>on the nearest free ground (restSpot)"]
   land --> rest["at rest"]

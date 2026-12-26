@@ -8,16 +8,13 @@ import { forest } from '../src/game/areas/forest';
 import { countItem } from '../src/game/bag';
 import { itemRow } from '../src/game/data/items';
 import { SPELLS, spellFor } from '../src/game/data/spells';
-import { TREES, treeRow } from '../src/game/data/trees';
+import { TREES, treeRow } from '../src/features/timber/rules/tables';
 import { wardRow } from '../src/game/data/wards';
 import { eventsOf } from '../src/game/events';
 import { HIT_FEEL } from '../src/game/hitFeel';
 import { loadSave, saveText } from '../src/game/save';
-import { readFileSync } from 'node:fs';
-import { STEP_HZ } from '../src/game/clock';
-import { CRASH_FRAME, CRASH_X } from '../src/scenes/timberView';
-import { num, obj, parseObj } from './helpers/json';
-import { CUT_TIER, cutsIn, FALL_SPILL, FALL_STEPS, cuttable, felled, FELL_TIER, standsOn, TIMBER_AREAS } from '../src/game/timber';
+import { CRASH_X } from '../src/features/timber/look/view';
+import { CUT_TIER, cutsIn, FALL_SPILL, cuttable, felled, FELL_TIER, standsOn, TIMBER_AREAS } from '../src/features/timber/rules/timber';
 import { newWorld, type World } from '../src/game/world';
 import { must } from '../src/must';
 
@@ -86,8 +83,6 @@ for (const kind of ['oak', 'pine']) {
   assert.equal(countItem(w.bag, 'wood'), 0);
   const spilt = (): number => w.drops.list.filter(d => d.item === 'wood').reduce((n, d) => n + d.count, 0);
   assert.equal(spilt(), must(fell[0], 'fell[0]').count);
-  const fall = obj(parseObj(readFileSync(`assets/props/trees/${kind}.json`, 'utf8')), 'fall');
-  assert.equal(FALL_STEPS, Math.round(CRASH_FRAME * STEP_HZ / num(fall, 'fps')), 'the wood waits for the crown to land in the fall clip');
   assert.ok(FALL_SPILL > 24 && FALL_SPILL < CRASH_X, 'under the crown, clear of the stump');
   assert.ok(w.drops.list.every(d => Math.sign(d.x - tree.x) === must(fell[0], 'fell[0]').away || Math.abs(d.x - tree.x) < 8), 'on the side it fell to');
   play(w, `tp ${(tree.x + must(fell[0], 'fell[0]').away * FALL_SPILL) / TILE} ${(tree.y + 12) / TILE}; wait 120`);

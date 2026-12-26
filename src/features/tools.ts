@@ -5,7 +5,7 @@ import type { Command } from '../dev/commands';
 import type { Recipe } from '../dev/snapshots';
 import type { ScriptEntry } from '../dev/scriptEntry';
 import type { World } from '../game/world';
-import type { FeaturePreview, FeatureTools } from './kinds';
+import type { FeaturePreview, FeatureTools, Outing } from './kinds';
 import { descentTools } from './descent/dev/tools';
 import { growingTools } from './growing/dev/tools';
 import { mineTools } from './mine/dev';
@@ -14,9 +14,10 @@ import { queenTools } from './queen/dev/tools';
 import { raisingTools } from './raising/dev/tools';
 import { siegeTools } from './siege/dev/tools';
 import { supperTools } from './supper/dev/tools';
+import { timberTools } from './timber/dev';
 import { trailTools } from './trail/dev';
 
-const TOOLS: readonly FeatureTools[] = [mineTools, trailTools, growingTools, raisingTools, queenTools, descentTools, siegeTools, supperTools, primerTools];
+const TOOLS: readonly FeatureTools[] = [timberTools, mineTools, trailTools, growingTools, raisingTools, queenTools, descentTools, siegeTools, supperTools, primerTools];
 
 export const FEATURE_COMMANDS: Readonly<Record<string, Command>> = Object.fromEntries(TOOLS.flatMap(t => Object.entries(t.commands ?? {})));
 export const FEATURE_RECIPES: readonly Recipe[] = TOOLS.flatMap(t => [...t.recipes]);
@@ -33,3 +34,7 @@ export function featurePreview(id: string): FeaturePreview | null {
 export function runErrands(bot: Bot, attempt: (what: string, run: () => boolean) => boolean): void {
   for (const t of TOOLS) t.errands?.(bot, attempt);
 }
+
+const FETCH: Readonly<Record<string, NonNullable<FeatureTools['fetch']>[string] | undefined>> = Object.fromEntries(TOOLS.flatMap(t => Object.entries(t.fetch ?? {})));
+/** Send the bot out for an item a feature gives, until he carries `want` of it or the clock says `until`. */
+export const fetchItem = (item: string, bot: Bot, want: number, until: number, out: Outing): void => FETCH[item]?.(bot, want, until, out);

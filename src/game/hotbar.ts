@@ -20,6 +20,8 @@ export const canHold = (row: ItemRow | undefined): boolean => !!row && (!!row.ho
 const always = (row: ItemRow): boolean => row.hold === 'staff' || row.hold === 'place';
 /** Does this item keep a slot of the hotbar for as long as he owns it? Such an item can be moved along the bar but not taken off it. */
 export const keepsSlot = always;
+/** The rows of every such item: `tidyBar` goes through them each step. */
+const KEPT: readonly ItemRow[] = ITEMS.filter(always);
 
 /** What the action key would do with the item in hand, for the HUD's button and hints. */
 export function heldAction(world: World): 'cast' | 'place' | 'eat' | 'drink' | null {
@@ -45,8 +47,8 @@ export function tidyBar(world: World, events: GameEvent[]): void {
   const bag = world.bag, bar = bag.bar;
   const was = bar[bag.held];
   for (let i = 0; i < BAR_SLOTS; i++) { const item = bar[i]; if (item && countItem(bag, item) < 1) bar[i] = null; }
-  for (const row of ITEMS) {
-    if (!always(row) || countItem(bag, row.id) < 1 || bar.includes(row.id)) continue;
+  for (const row of KEPT) {
+    if (countItem(bag, row.id) < 1 || bar.includes(row.id)) continue;
     let slot = bar.indexOf(null);
     if (slot < 0) for (let i = BAR_SLOTS - 1; i >= 0 && slot < 0; i--) if (!always(must(itemRow(must(bar[i], 'a full hotbar slot')), 'the row of an item on the hotbar'))) slot = i;
     if (slot >= 0) bar[slot] = row.id;

@@ -1,4 +1,4 @@
-// The trees a wind spell can cut. A tree on a map is a Prop whose `tree` names a row here (see ../timber.ts for the
+// The trees a wind spell can cut. A tree on a map is a Prop whose `tree` names a row here (see timber.ts for the
 // rule). Decided: any tree in the forest can be cut, the plain wind spell takes three casts and the same rune twice
 // takes one, and a felled tree gives Wood. How much wood, and how long a tree takes to grow back, are placeholders.
 export interface TreeRow {
@@ -11,7 +11,7 @@ export interface TreeRow {
   min: number; max: number;
   /** Days until it stands again: felled on day 3 with 3 here, it is back on the morning of day 6. */
   regrowDays: number;
-  /** Its layout file under assets/: the clips it plays as it is cut and comes down, and its stump (see scripts/treeart.py). */
+  /** Its layout file under assets/: the pictures of its trunk with the cuts in it, and its stump (see scripts/treeart.py). */
   art: string;
 }
 

@@ -1,6 +1,6 @@
 // Wood cutting: the wind does the axe work.
 //
-// A tree is a Prop with a `tree` (a row of data/trees.ts). In an area where trees can be cut (the forest), every
+// A tree is a Prop with a `tree` (a row of tables.ts). In an area where trees can be cut (the forest), every
 // effect that lands on one with a `cut` bites that deep into its trunk: the plain wind spell cuts 1 and the same
 // rune twice cuts through at once. When the cuts reach the row's toughness the tree falls, pays its wood out
 // on the ground where the crown fell (drops.ts), and leaves a stump. The stump blocks the ground the trunk did, so nothing about walking changes.
@@ -12,16 +12,17 @@
 //
 // Spells reach a tree through the 'effect-landed' event, the same as everything else that reacts to a spell, so a
 // bolt, a spray or a ring that carries a cut all work, and a wide one cuts every tree it covers.
-import type { Prop } from './area';
-import { areaOf } from './areas';
-import { treeRow } from './data/trees';
-import type { GameEvent } from './events';
-import { pauseFor, type Tier } from './hitFeel';
-import { spill } from './drops';
-import { rand } from './rng';
-import { skillMore } from './skills';
-import type { World } from './world';
-import { findActor, stateIn } from './here';
+import type { Prop } from '../../../game/area';
+import { areaOf } from '../../../game/areas';
+import { spill } from '../../../game/drops';
+import type { GameEvent } from '../../../game/events';
+import { findActor, stateIn } from '../../../game/here';
+import { pauseFor, type Tier } from '../../../game/hitFeel';
+import { rand } from '../../../game/rng';
+import { skillMore } from '../../../game/skills';
+import type { World } from '../../../game/world';
+import type { FeatureRules } from '../../kinds';
+import { treeRow } from './tables';
 
 /** The areas whose trees can be cut. Decided: the forest; the trees of the town and the hill stay standing. */
 export const TIMBER_AREAS: readonly string[] = ['forest'];
@@ -30,8 +31,7 @@ export const TIMBER_AREAS: readonly string[] = ['forest'];
 export const CUT_TIER: Tier = 1, FELL_TIER: Tier = 2;
 /**
  * A felled tree's wood pops out where its crown comes down: this far to the side it falls (map pixels), this many
- * steps after the felling stroke. The fall clip (scenes/timberView.ts) shows the crown landing then: frame 7 of 12
- * at 12 a second, 62 pixels out.
+ * steps after the felling stroke, which is when the view (../look/view.ts) has the crown land.
  */
 export const FALL_SPILL = 46, FALL_STEPS = 35;
 
@@ -62,8 +62,8 @@ export function cutsIn(world: World, area: string, prop: Prop): number {
   return state[CUTS] ?? 0;
 }
 
-/** Called once per step by stepWorld, after stepGarden: the cuts this step's effects made, and the trees they brought down. */
-export function stepTimber(world: World, events: GameEvent[]): void {
+/** The cuts this step's effects made, and the trees they brought down. */
+function stepTimber(world: World, events: GameEvent[]): void {
   const here = world.mage.area;
   if (!TIMBER_AREAS.includes(here)) return;
   // read only what was reported before this line: spill() below adds to the same list
@@ -89,3 +89,5 @@ export function stepTimber(world: World, events: GameEvent[]): void {
     events.push({ type: 'tree-felled', prop: id, tree: row.id, item: row.item, count, away, x: prop.x, y: prop.y, pause: mine ? pauseFor(world, FELL_TIER) : 0 });
   }
 }
+
+export const timberRules: FeatureRules = { step: stepTimber };

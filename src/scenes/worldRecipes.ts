@@ -191,11 +191,6 @@ const BURST_ROWS = {
     { at: 'hit', n: 14, kind: 'puff', shape: { disc: 8 }, off: [0, 0, 3], hJ: [0, 14], radial: [8, 18], up: [8, 18], drag: 1.6, size: [5, 9], life: [0.6, 0.95], ramp: 'crust', a: 0.95 },
     { at: 'hit', n: 6, kind: 'spark', shape: { disc: 8 }, off: [0, 0, 6], up: [20, 40], spread: 10, size: [1.5, 1], life: [0.3, 0.5], ramp: 'magic', rampFrom: 3, glow: 1 },
   ],
-  /** Chips where a wind spell cuts into a tree, flying out the far side of the cut. */
-  'wood-chips': [
-    { at: 'hit', n: 10, kind: 'leaf', shape: { sphere: 2 }, dir: [1, 0, 0], speed: [40, 80], spread: 40, up: [10, 40], grav: 260, size: [2.5, 1.5], life: [0.4, 0.7], ramp: 'sand', spin: [10, 16], floor: 'bounce' },
-    { at: 'hit', n: 5, kind: 'grain', dir: [1, 0, 0], speed: [30, 60], spread: 30, up: [10, 30], grav: 260, size: [1.5, 1.5], life: [0.3, 0.5], ramp: 'earth', rampFrom: 1 },
-  ],
   /** The brambles on the forest's rune stone going up: a sheet of flame, embers, charred leaves and dark smoke. */
   'brambles-burn': [
     { at: 'hit', rate: 70, dur: 0.6, kind: 'flame', shape: { box: [14, 4, 8] }, up: [10, 22], spread: 4, size: [12, 2], sj: 0.25, life: [0.4, 0.65], ramp: 'fire', rampFrom: 2, rampTo: 1, glow: 1.4 },

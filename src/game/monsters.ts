@@ -32,7 +32,7 @@ import type { World } from './world';
 import { actorsHere, areaHere, findActor, stateHere, stateIn } from './here';
 import { marchShare, sightShare } from './sky';
 import { speedShare, stateOf } from './states';
-import { must } from '../must';
+import { missing, must } from '../must';
 
 const MONSTER_STATES = ['idle', 'notice', 'approach', 'windup', 'strike', 'recover', 'stagger'] as const;
 export type MonsterState = typeof MONSTER_STATES[number];
@@ -290,7 +290,7 @@ export function stepMonsters(world: World, events: GameEvent[]): void {
       continue;
     }
     if (row.own) continue;
-    const b = must(s.brains[a.id], `the brain of ${a.id}`);
+    const b = s.brains[a.id] ?? missing(`the brain of ${a.id}`);
     b.kx = h.dx * MONSTER.shove[h.tier] * row.shove; b.ky = h.dy * MONSTER.shove[h.tier] * row.shove;
     // being hit from out of sight still tells it who did it (but nobody can be got at under the shield over the inn)
     if (!b.target && actorsHere(world).some(o => o.id === h.source && alive(o) && o.team !== a.team && !underShield(world, a, o))) {

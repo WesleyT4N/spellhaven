@@ -19,6 +19,7 @@ import { newSiege, type SiegeState } from './siege/rules/reading';
 import { siegeRules } from './siege/rules/siege';
 import { newSupper, type SupperState } from './supper/rules/reading';
 import { supperRules } from './supper/rules/supper';
+import { timberRules } from './timber/rules/timber';
 import { trailRules } from './trail/rules/trail';
 
 /** The features' own slots in the World. Each type lives in its feature's rules. */
@@ -44,7 +45,7 @@ export interface FeatureSlots {
 /** Each slot as a new World starts with it. */
 export const newSlots = (): FeatureSlots => ({ mine: newMine(), town: newTown(), floors: newFloors(), duel: newDuel(), descent: newDescent(), siege: newSiege(), supper: newSupper(), primer: newPrimer() });
 
-const RULES: readonly FeatureRules[] = [mineRules, trailRules, growingRules, raisingRules, queenRules, descentRules, siegeRules, supperRules, primerRules];
+const RULES: readonly FeatureRules[] = [timberRules, mineRules, trailRules, growingRules, raisingRules, queenRules, descentRules, siegeRules, supperRules, primerRules];
 
 /** A new game starts (not a bare World). */
 export function beginFeatures(world: World): void {

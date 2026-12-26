@@ -1,22 +1,17 @@
 #!/usr/bin/env python3
-"""Builds the wood cutting art: each tree's animated sheet and stump, and the Wood icon.
+"""Builds the wood cutting art: each tree's cut trunk and stump, and the Wood icon.
 
 usage: npm run treeart        (Python with Pillow)
 
-The trees' shake and fall are PixelLab animations of the tree and pine props, kept in art-src/trees/ as PixelLab's
-inspect view returned them (a grid of frames, each under an 18-pixel label, on a flat dark background). This cuts
-the frames out, clears the background, draws the cuts a wind spell has made into the trunk, and lays them out in
-strips of square cells per tree (assets/props/trees/<id>-<clip>.png, layout in <id>.json):
+For each tree this draws the cuts a wind spell has made into the trunk of its prop, a square still each
+(assets/props/trees/<id>-cut1.png and <id>-cut2.png, layout in <id>.json), which the game lays on the tree's model. The
+game shakes and fells the model itself.
 
-  cut1, cut2      a still each: the tree with one cut in its trunk, and with two
-  shake1, shake2  the shake as the first and the second cut land, 6 frames each
-  fall            12 frames: it tips to the east and crashes, leaving its stump
+The stumps: the oak's is cut out of the last frame of a PixelLab animation of it falling, kept in art-src/trees/ as
+PixelLab's inspect view returned it (a grid of frames, each under an 18-pixel label, on a flat dark background).
+PixelLab's pine fell without leaving one, so the pine's is made here from the foot of its trunk.
 
-The stump is cut out of the last frame of the fall. PixelLab's pine fell without leaving one, so the pine's stump
-is made here from the foot of its trunk and set under the frames where it has fallen (which are moved east to lie
-beside it). The game inks the outlines (assets/ink.json), and mirrors the sheet for a tree that falls west.
-
-The icon is drawn here pixel by pixel. The chips and leaves a cut throws are toon particles: src/scenes/worldRecipes.ts.
+The icon is drawn here pixel by pixel. The chips and leaves a cut throws are toon particles: src/features/timber/look/look.ts.
 """
 import json
 import math
@@ -110,70 +105,44 @@ def pine_stump(still: Image.Image, foot: tuple, tall: int) -> Image.Image:
 
 
 TREES = {
-    # id: the prop's still, its foot there, the cell of the sheet and the foot in it, the fall view's frame size and
-    # foot, how high the cuts are, the inside of the wood (dark, pale), and how far east the fallen frames move
-    'oak': dict(still='tree.png', foot=(32, 74), cell=(128, 96), cfoot=(36, 90), fall=(128, 96), ffoot=(36, 90), up=17, wood=('dd9a55', 'f3cfa0'), stump=None, shift=0, down=99),
-    'pine': dict(still='pine.png', foot=(32, 90), cell=(160, 112), cfoot=(36, 106), fall=(144, 112), ffoot=(36, 106), up=6, wood=('dd9a55', 'f3cfa0'), stump=9, shift=14, down=6),
+    # id: the prop's still, its foot there, the cell of the sheet and the foot in it, how high the cuts are, the inside
+    # of the wood (dark, pale), and the stump: how many rows of the trunk it is made of, or the frame size of the fall it is cut from and the foot there
+    'oak': dict(still='tree.png', foot=(32, 74), cell=(128, 96), cfoot=(36, 90), up=17, wood=('dd9a55', 'f3cfa0'), fall=(128, 96), ffoot=(36, 90)),
+    'pine': dict(still='pine.png', foot=(32, 90), cell=(160, 112), cfoot=(36, 106), up=6, wood=('dd9a55', 'f3cfa0'), stump=9),
 }
-COLUMNS = 12
 
 
 def build_tree(tid: str, t: dict) -> None:
     still = Image.open(ASSETS / 'props' / t['still']).convert('RGBA')
-    shake = frames(f'{tid}-shake.png', *still.size)[1:7]   # frame 0 is the still itself
-    fall = frames(f'{tid}-fall.png', *t['fall'])[1:13]
-    assert len(shake) == 6 and len(fall) == 12, (tid, len(shake), len(fall))
     cell, cfoot = t['cell'], t['cfoot']
-    rows = [
-        [place(notch(still, t['foot'], t['up'], n, t['wood']), cell, cfoot, t['foot']) for n in (1, 2)],
-        [place(notch(f, t['foot'], t['up'], 1, t['wood']), cell, cfoot, t['foot']) for f in shake],
-        [place(notch(f, t['foot'], t['up'], 2, t['wood']), cell, cfoot, t['foot']) for f in shake],
-    ]
-    if t['stump']:
-        stump_cell = place(pine_stump(still, t['foot'], t['stump']), cell, cfoot, t['foot'])
-        out = []
-        for i, f in enumerate(fall):
-            c = place(f, cell, cfoot, t['ffoot'])
-            if i >= t['down']:  # it is down: the stump stands, and the tree lies just east of it
-                moved = Image.new('RGBA', cell, (0, 0, 0, 0))
-                moved.alpha_composite(c, (t['shift'], 0))
-                c = stump_cell.copy()
-                c.alpha_composite(moved)
-            out.append(c)
-        fall = out
-        stump_img = stump_cell
+    if 'stump' in t:
+        stump_img = place(pine_stump(still, t['foot'], t['stump']), cell, cfoot, t['foot'])
     else:
-        fall = [place(f, cell, cfoot, t['ffoot']) for f in fall]
         # the stump is what stands at the foot in the last frame: everything west of the first clear column east of the foot
-        last = fall[-1]
+        last = place(frames(f'{tid}-fall.png', *t['fall'])[12], cell, cfoot, t['ffoot'])
         px = last.load()
         x = cfoot[0]
         while any(px[x, y][3] for y in range(cell[1] - 40, cell[1])): x += 1
         stump_img = Image.new('RGBA', cell, (0, 0, 0, 0))
         stump_img.alpha_composite(last.crop((0, 0, x, cell[1])))
-    rows.append(fall)
     size = max(cell)
     square = lambda f: place(f, (size, size), (cfoot[0], size - (cell[1] - cfoot[1])), cfoot)
     foot = {'x': cfoot[0], 'y': size - (cell[1] - cfoot[1])}
 
-    def strip(name: str, fs: list) -> str:
-        im = Image.new('RGBA', (size * len(fs), size), (0, 0, 0, 0))
-        for i, f in enumerate(fs): im.alpha_composite(square(f), (i * size, 0))
-        im.save(OUT / f'{tid}-{name}.png')
-        return f'props/trees/{tid}-{name}.png'
+    def cut(n: int) -> str:
+        path = f'props/trees/{tid}-cut{n}.png'
+        square(place(notch(still, t['foot'], t['up'], n, t['wood']), cell, cfoot, t['foot'])).save(ASSETS / path)
+        return path
 
     # the stump, trimmed, with a clear pixel all round for the ink
     box = stump_img.getbbox()
     box = (box[0] - 1, box[1] - 1, box[2] + 1, box[3] + 1)
     stump_img.crop(box).save(OUT / f'{tid}-stump.png')
     data = {
-        'note': f"The {tid} as a wind spell cuts it down (src/game/data/trees.ts, drawn by src/scenes/timberView.ts). Laid out like a character sheet so the asset lab plays it: square cells, one row, facing a tree that falls east; the game mirrors it for one that falls west. The foot is where the trunk meets the ground. Whole, the tree is the prop's own picture (props/{t['still']}). Built by scripts/treeart.py from PixelLab animations.",
+        'note': f"The {tid} as a wind spell cuts it down (src/features/timber/): its trunk with the cuts in it, laid on its model, and its stump. Laid out like a character sheet so the asset lab shows it: one square cell each. The foot is where the trunk meets the ground. Whole, the tree is the prop's own picture (props/{t['still']}). Built by scripts/treeart.py.",
         'cell': size, 'foot': foot, 'rows': ['east'],
-        'cut1': {'sheet': strip('cut1', rows[0][:1]), 'frames': 1, 'fps': 1, 'note': 'standing with one cut in the trunk'},
-        'cut2': {'sheet': strip('cut2', rows[0][1:]), 'frames': 1, 'fps': 1, 'note': 'standing with two cuts'},
-        'shake1': {'sheet': strip('shake1', rows[1]), 'frames': 6, 'fps': 12, 'note': 'played once as the first cut lands'},
-        'shake2': {'sheet': strip('shake2', rows[2]), 'frames': 6, 'fps': 12, 'note': 'played once as the second cut lands'},
-        'fall': {'sheet': strip('fall', rows[3]), 'frames': 12, 'fps': 12, 'note': 'played once as it comes down; the last frame blinks out and leaves the stump'},
+        'cut1': {'sheet': cut(1), 'frames': 1, 'fps': 1, 'note': 'standing with one cut in the trunk'},
+        'cut2': {'sheet': cut(2), 'frames': 1, 'fps': 1, 'note': 'standing with two cuts'},
         'stump': {'file': f'props/trees/{tid}-stump.png', 'w': box[2] - box[0], 'h': box[3] - box[1], 'foot': {'x': cfoot[0] - box[0], 'y': cfoot[1] - box[1]}},
     }
     (OUT / f'{tid}.json').write_text(json.dumps(data, indent=1) + '\n')
@@ -214,7 +183,7 @@ def main() -> None:
     kit = json.loads(kit_path.read_text())
     kit['sprites']['icon_wood'] = {'w': w, 'h': len(rows)}
     kit_path.write_text(json.dumps(kit, indent=1))
-    print('wrote the tree strips, stumps and layouts and icon_wood')
+    print('wrote the cut trunks, stumps and layouts and icon_wood')
 
 
 if __name__ == '__main__':

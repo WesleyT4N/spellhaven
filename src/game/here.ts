@@ -14,7 +14,7 @@ import { workshop } from './areas/workshop';
 import type { Layout, Spot } from './furniture';
 import { tideArea } from './areas/sea';
 import type { AreaState, World } from './world';
-import { must } from '../must';
+import { missing } from '../must';
 
 /** The areas whose furniture can be moved (furniture.ts): two floors of the mage's tower. A piece's id is in only one of them. */
 export const FURNISHED: readonly string[] = [tower.id, workshop.id];
@@ -93,7 +93,7 @@ function groundIn(world: World, id: string): Area {
 /** The area the mage is in. Only this area is stepped. */
 export const areaHere = (world: World): Area => areaIn(world, world.mage.area);
 /** An area's state: its actors and props. Every area of AREAS has one. */
-export const stateIn = (world: World, id: string): AreaState => must(world.areas[id], `the state of area ${id}`);
+export const stateIn = (world: World, id: string): AreaState => world.areas[id] ?? missing(`the state of area ${id}`);
 export const stateHere = (world: World): AreaState => stateIn(world, world.mage.area);
 /** Every actor in the mage's area, the mage included. */
 export const actorsHere = (world: World): Actor[] => [world.mage, ...stateHere(world).actors];

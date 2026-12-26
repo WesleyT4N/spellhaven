@@ -83,5 +83,14 @@ for (const [pic, again] of [[file, false], [own, false], [other, true]] as const
   assert.equal(one(), true);
   assert.equal(one(), again);
 }
+// a picture lands as it was asked for: at a spot, stretched, or a part of it
+{
+  const real = paper(), plain = paper(), held = new HeldCanvas(real.c, paper().c);
+  held.begin();
+  for (const c of [held.c, plain.c]) { c.drawImage(file, 1, 2); c.drawImage(file, 1, 2, 0, 4); c.drawImage(file, 1, 2, 3, 4, 5, 6, 7, 0); }
+  held.finish(false);
+  assert.equal(real.marks.length, 3);
+  assert.deepEqual(real.marks, plain.marks);
+}
 
 console.log('held drawing: ok');

@@ -51,7 +51,7 @@
 | `npm run towertop` | Rebuild the tower's top floor: `assets/props/tower-top-*.png`, the stairs and the hole they come up through, the telescope, the star globe, the chart desk and the weather vane, from `art-src/tower-top/` (`scripts/towertop.py`, Python with Pillow) |
 | `npm run workshop` | Rebuild the tower's workshop: `assets/props/tower-workshop-room.png`, and the jar shelf, worktable, stove and crates from `art-src/workshop/` (`scripts/workshop.py`, Python with Pillow) |
 | `npm run weatherart` | Redraw the stormglass, `assets/props/stormglass.png` (`scripts/weatherart.py`, Python with Pillow) |
-| `npm run treeart` | Rebuild each tree's cut stills, shake and fall sheets, stump and layout file in `assets/props/trees/` from the PixelLab animations in `art-src/trees/`, and draw the Wood icon in the UI kit (`scripts/treeart.py`, Python with Pillow) |
+| `npm run treeart` | Rebuild each tree's cut stills, stump and layout file in `assets/props/trees/` from its prop and the PixelLab animations in `art-src/trees/`, and draw the Wood icon in the UI kit (`scripts/treeart.py`, Python with Pillow) |
 | `npm run tuftart` | Draw the eight grass tufts of the HD stage's lawns, `assets/stage/tufts.png` (needs Python with Pillow) |
 | `npm run defenseart` | Rebuild the defenses' sprites in `assets/defenses/` and their icons in the UI kit, from `art-src/defenses/` and `scripts/defenseart.py` (Python with Pillow) |
 | `npm run upgradeart` | Rebuild the tower upgrades' sprites (`assets/props/upgrade-*.png`) and the order book (`assets/props/orders.png`) from `art-src/upgrades/`, with the spire's crystal, the rug's lit runes and the runes round the door made by `scripts/upgradeart.py` (Python with Pillow) |

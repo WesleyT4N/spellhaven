@@ -32,7 +32,6 @@ import { newSpells, readRunes, stepSpells, type SpellsState } from './spells';
 import { beginStory, newStory, stepStory, storyAfter, storyIntent, type StoryState } from './story';
 import { TWIN_RUNES } from './data/skills';
 import { START_SHAPES } from './data/spells';
-import { stepTimber } from './timber';
 import { stepLessons } from './lessons';
 import { newMemory, stepMemory, type MemoryState } from './memory';
 import { exclaim, stepGossip } from './gossip';
@@ -160,9 +159,8 @@ export function stepWorld(world: World, intent: Intent): GameEvent[] {
   stepBag(world);                       // D: the trip's haul
   stepGather(world, events);            // D: gathering
   stepGarden(world, intent, events);    //    the garden: the morning's growth, earth and water spells on the ground, sowing and harvesting
-  stepTimber(world, events);            //    wood cutting: wind spells biting into the forest's trees, and trees coming down
   stepLessons(world, events);           //    the forest's rune stone: fire burning off its brambles, and using it to learn Wall
-  stepFeatures(world, events);          //    the features in src/features/: the mine's rocks breaking and its floors cleared, the last mage's old spells answered
+  stepFeatures(world, events);          //    the features in src/features/: the forest's trees cut and felled, the mine's rocks breaking and its floors cleared, the last mage's old spells answered
   stepDrops(world, events);             //    what all of those spilled: falling, settling, flying to the mage and into the bag
   stepMischief(world, events);          //    magic on the town's own things that nobody asked for: a hearth doused, washing scorched
   stepRequests(world, intent, events);  // G: reads this step's events
