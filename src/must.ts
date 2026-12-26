@@ -6,6 +6,8 @@
 
 /** A value the code knows is there. Throws, naming `what`, if it is undefined or null. */
 export function must<T>(value: T | null | undefined, what: string): T {
-  if (value === undefined || value === null) throw new Error(`missing ${what}`);
-  return value;
+  return value ?? missing(what);
 }
+
+/** Throws, naming what is not there: `value ?? missing(...)` is `must` for code that runs many times a step and names it with a template, which is then only put together when it is needed. */
+export function missing(what: string): never { throw new Error(`missing ${what}`); }

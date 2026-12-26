@@ -190,7 +190,11 @@ export class WorldStage {
   }
 
   /** Is this prop on the move: does a feature's view play something on it (a tree being cut, a roof coming down)? */
-  private busy(world: World, p: Prop): boolean { return this.movers.some(x => x.busy?.(p, world)); }
+  private busy(world: World, p: Prop): boolean {
+    // (asked of every prop of the area every frame, so nothing is made here)
+    for (let i = 0; i < this.movers.length; i++) if (this.movers[i]?.busy?.(p, world)) return true;
+    return false;
+  }
 
   /**
    * One prop that is not still scenery, in the shape shapes.json gives its sprite: a model, a box fitted to it, an

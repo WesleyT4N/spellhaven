@@ -15,7 +15,7 @@ import { areaIn, stateIn } from './here';
 import { takenUp } from '../features/content';
 import { skillTimes } from './skills';
 import { speedShare } from './states';
-import { must } from '../must';
+import { missing, must } from '../must';
 
 /** Walking speed in map pixels per second: half the mage's. Placeholder. */
 export const VILLAGER_SPEED = 48;
@@ -123,7 +123,7 @@ export function stepVillagers(world: World, events: GameEvent[]): void {
   const morning = world.time.day !== vs.day;
   vs.day = world.time.day;
   for (const row of VILLAGERS) {
-    const rec = must(vs.byId[row.id], `the state of ${row.id}`);
+    const rec = vs.byId[row.id] ?? missing(`the state of ${row.id}`);
     // I: from the bell on a defense day until the morning after, the defense night moves the villagers (defense.ts)
     // K: and the story walks whoever is showing the mage the way (story.ts)
     // and a villager out telling news is walked by gossip.ts, and one at supper by features/supper/

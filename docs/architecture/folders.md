@@ -8,7 +8,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/assetUrls.ts` | Hands every file under `assets/`, loose or in a pack, to the asset registry (browser only) |
 | `src/virtual.d.ts` | The type of `virtual:asset-files`, the module `scripts/assetPacks.ts` makes for `assetUrls.ts` |
 | `src/flags.ts` | Build flags (`DEV_TOOLS`) |
-| `src/must.ts` | `must(value, what)`: says a value the type checker cannot see is there, and throws naming `what` if it is not. The lint bans `!`, so this is how the code makes that claim. See [Strict types and the lint](testing.md#strict-types-and-the-lint) |
+| `src/must.ts` | `must(value, what)`: says a value the type checker cannot see is there, and throws naming `what` if it is not. The lint bans `!`, so this is how the code makes that claim. `missing(what)` is the throw alone, for code that runs many times a step. See [Strict types and the lint](testing.md#strict-types-and-the-lint) |
 | `src/guards.ts` | Type guards for values that come in from outside the code (JSON, storage, the page): `isRecord`, `isList`, `isStrings`, `oneOf` (one of a `const` list), `keysOf` (an object's keys, typed as its keys) and `elementById` (a page element of a given kind). The lint bans `as`, so this is how the code proves a value's type |
 | `src/game/world.ts` | The `World` type, `newWorld()` (a plain world) and `newGame()` (the one New game starts, with the story on), `stepWorld()` with the step order, interacting, and exits and the crossing that takes the mage through one (`stepExits`, `stepCrossing`) |
 | `src/game/crossing.ts` | How long the way through an exit takes (`crossSteps`, `CROSS_STEPS`) and where the mage is on its stairs meanwhile (`onStairs`) |

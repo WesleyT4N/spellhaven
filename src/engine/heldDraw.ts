@@ -39,7 +39,7 @@ export class HeldCanvas {
         if (k === 'canvas') return real.canvas;
         const v: unknown = Reflect.get(t, k);
         if (typeof v !== 'function' || typeof k !== 'string') return v;
-        const f = ASK.has(k) ? (...a: unknown[]): unknown => Reflect.apply(v, t, a)
+        const f = k === 'drawImage' ? this.picture.bind(this) : ASK.has(k) ? (...a: unknown[]): unknown => Reflect.apply(v, t, a)
           : STATE.has(k) ? (...a: unknown[]): void => { this.call(k, a); Reflect.apply(v, t, a); }
           : (...a: unknown[]): void => { this.call(k, a); };
         made.set(k, f);
@@ -58,8 +58,13 @@ export class HeldCanvas {
   private call(name: string, a: readonly unknown[]): void {
     this.write(name); this.write(a.length);
     for (let i = 0; i < a.length; i++) this.write(a[i]);
-    if (name !== 'drawImage') return;
-    const pic = a[0];
+  }
+  /** `drawImage`, by far the most frequent call: its 3, 5 or 9 arguments go down as `call` writes them, with no list made of them first. */
+  private picture(pic: unknown, a: unknown, b: unknown, c?: unknown, d?: unknown, e?: unknown, f?: unknown, g?: unknown, h?: unknown): void {
+    const n = h !== undefined ? 9 : d !== undefined ? 5 : 3;
+    this.write('drawImage'); this.write(n); this.write(pic); this.write(a); this.write(b);
+    if (n > 3) { this.write(c); this.write(d); }
+    if (n > 5) { this.write(e); this.write(f); this.write(g); this.write(h); }
     if (typeof pic !== 'object' || pic === null || (pic !== this.known && !unchanging(pic))) this.unsure = true;
   }
 
