@@ -106,18 +106,29 @@ assert.deepEqual(wrong, [], `these frames do not have the face of the standing f
 assert.ok(checked > 400, 'the faces were looked at');
 
 // ---- and the mage has two hands ----
-// PixelLab left a hand on his bag while that same arm throws, so he had three. The bag shows no skin in those frames: each
-// box is over the bag, clear of the throwing hand. The throw's first frame is him standing, with that hand still there.
+// PixelLab left him bits that look like one more hand. Each row is a place in a clip where one was, `from` a frame on (the
+// throw's first frame is him standing, with a hand on his bag), and the colours that must not be there again.
 {
-  const SKIN = [0xf4ce9c, 0xcc925e, 0xc9884e, 0xe4af72, 0xd99b59, 0xf0bd7a];
-  const BAG: Record<string, Array<[number, number, number, number]>> = { south: [[25, 48, 28, 52]], 'south-west': [[25, 46, 28, 50]], east: [[31, 47, 38, 53]], west: [[34, 47, 40, 53]] };
+  const SKIN = [0xf4ce9c, 0xcc925e, 0xc9884e, 0xe4af72, 0xd99b59, 0xf0bd7a, 0xd5985b];
+  type Boxes = Record<string, Array<[number, number, number, number]>>;
+  // the bag, clear of the throwing hand: that same arm is out, so no hand is on it
+  const bag: Boxes = { south: [[25, 48, 28, 52]], 'south-west': [[25, 46, 28, 50]], east: [[31, 47, 38, 53]], west: [[34, 47, 40, 53]] };
+  const NO_HAND: Array<{ clip: string; from: number; what: string; colours: number[]; boxes: Boxes }> = [
+    { clip: 'cast', from: 1, what: 'a third hand on his bag', colours: SKIN, boxes: bag },
+    { clip: 'castStrafe', from: 0, what: 'a third hand on his bag', colours: SKIN, boxes: bag },
+    // the staff goes up with one hand and the other is at the front of the bag: a pale patch behind it looked like one more
+    ...['channel', 'wallCast'].map(clip => ({ clip, from: 0, what: 'a pale patch on his bag', colours: [0xfbe087, 0xffe79c], boxes: { east: [[31, 47, 35, 50]], west: [[36, 47, 40, 50]] } satisfies Boxes })),
+    // the arm that holds the staff is sleeve all the way to the hand
+    { clip: 'cast', from: 0, what: 'a brown block on his sleeve', colours: [0xa06942, 0x955f3b, ...SKIN], boxes: { east: [[41, 43, 42, 45]], west: [[29, 43, 30, 45]] } },
+    { clip: 'dodge', from: 0, what: 'skin on his sleeve', colours: SKIN, boxes: { east: [[42, 43, 43, 48]], west: [[28, 43, 29, 48]] } },
+  ];
   const clips = clipsOf('characters/mage', parseObj(readFileSync(join(ASSETS, 'characters/mage/mage.json'), 'utf8')));
-  for (const [name, from] of [['cast', 1], ['castStrafe', 0]] as const) {
+  for (const { clip: name, from, what, colours, boxes } of NO_HAND) {
     const clip = must(clips.find(c => c.name === name), `the mage's clip ${name}`);
-    for (const [dir, boxes] of Object.entries(BAG)) for (let i = from; i < clip.frames; i++) {
+    for (const [dir, at] of Object.entries(boxes)) for (let i = from; i < clip.frames; i++) {
       const f = must(clip.at(dir, i), `${name} facing ${dir}`);
-      const hand = pixelsOf(boxes, `his bag facing ${dir}`).filter(([x, y]) => SKIN.includes(pixel(f, x, y)));
-      assert.deepEqual(hand, [], `the mage, ${name}, facing ${dir}, frame ${i}: a third hand on his bag`);
+      const found = pixelsOf(at, `${what}, facing ${dir}`).filter(([x, y]) => colours.includes(pixel(f, x, y)));
+      assert.deepEqual(found, [], `the mage, ${name}, facing ${dir}, frame ${i}: ${what}`);
     }
   }
 }
