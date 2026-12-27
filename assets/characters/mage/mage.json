@@ -23,7 +23,7 @@
     "frames": 6,
     "fps": 10,
     "hold": true,
-    "tip": [36, 33, 25, 20, 23, 23],
+    "tip": [36, 33, 26, 21, 24, 24],
     "note": "staff raised, for sprays and auras; plays once and holds its last frame"
   },
   "wallCast": {
@@ -31,7 +31,7 @@
     "frames": 6,
     "fps": 10,
     "hold": true,
-    "tip": [33, 25, 23, 23, 36, 36],
+    "tip": [33, 26, 24, 24, 36, 36],
     "note": "raising a wall: he lifts the staff and drives it into the ground, then holds it planted; plays once and holds its last frame"
   },
   "castWalk": { "sheet": "characters/mage/cast-walk.png", "frames": 6, "fps": 10, "note": "the slow walk forward while a cast is running" },

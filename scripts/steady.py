@@ -11,7 +11,7 @@ faces, as on his east one. South-west is it mirrored (`steady_face`).
 
 The mage is also made larger here (`enlarge`), 64px cells to 72px, by doubling 8 columns and 8 rows of pixels. They are
 picked so none runs through an eye or the mouth, and the ones over his head move with it, so his face comes out the
-same in every frame. The game then draws his sheets as they are. It must not enlarge them itself: at 1.125 times every
+same in every frame. No row is doubled in his face at all: rows doubled there with no column to match made it too tall. The game then draws his sheets as they are. It must not enlarge them itself: at 1.125 times every
 ninth pixel falls exactly between two of the sheet's, and a graphics card rounds that one way in one frame and the
 other way in the next.
 """
@@ -44,7 +44,7 @@ SKIN_AND_HAIR = [bytes.fromhex(c) for c in ('f4f1ec', 'ddd7e1', 'a09ab0', 'b1acb
 # staff, which moves from frame to frame and would get thicker and thinner.
 HEAD_COLUMNS = {'south': (25, 38), 'south-east': (28, 34), 'east': (30, 37), 'south-west': (29, 35)}
 COLUMNS = {'south': (3, 8, 13, 48, 54, 60), 'south-east': (3, 11, 19, 48, 54, 60), 'east': (3, 11, 21, 48, 54, 60), 'south-west': (3, 11, 19, 47, 53, 60)}
-HEAD_ROWS = (3, 11, 19, 27, 35)
+HEAD_ROWS = (3, 9, 14, 19, 37)
 ROWS = (43, 51, 59)
 EVERY_EIGHTH = (3, 11, 19, 27, 35, 43, 51, 59)
 
@@ -170,10 +170,10 @@ def give_face(standing: Image.Image, frame: Image.Image, direction: str, move: P
 def enlarge(frame: Image.Image, direction: str, head: Point | None) -> Image.Image:
     """A 64px cell of the mage as a 72px one. `head` is how far his face has moved from the standing frame's, or None where he shows none (from behind, or falling)."""
     if head is None or direction not in FACE:
-        columns, rows = set(EVERY_EIGHTH), set(EVERY_EIGHTH)
+        columns, up = set(EVERY_EIGHTH), 0
     else:
-        columns = {x + head[0] for x in HEAD_COLUMNS[direction]} | set(COLUMNS[direction])
-        rows = {y + head[1] for y in HEAD_ROWS} | set(ROWS)
+        columns, up = {x + head[0] for x in HEAD_COLUMNS[direction]} | set(COLUMNS[direction]), head[1]
+    rows = {y + up for y in HEAD_ROWS} | set(ROWS)
     xs = [x for x in range(CELL) for _ in range(2 if x in columns else 1)]
     ys = [y for y in range(CELL) for _ in range(2 if y in rows else 1)]
     assert len(xs) == BIG and len(ys) == BIG, f'{direction} {head}: {len(xs)}x{len(ys)}'
