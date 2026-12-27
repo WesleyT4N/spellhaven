@@ -17,7 +17,7 @@ The clips without the staff (carrying and levitating) are built by scripts/carry
 """
 from pathlib import Path
 from PIL import Image
-from steady import BIG, BLACK, CELL, FACE, Box, enlarge, find, give_face, mirrored, pixels
+from steady import BIG, BLACK, CELL, FACE, Box, copy_over, enlarge, find, give_face, inside, mirrored, pixels
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'art-src' / 'mage' / 'clips'
@@ -36,12 +36,14 @@ IN_FRONT: dict[tuple[str, int], list[Box]] = {
     ('east', 3): [(36, 33, 42, 40), (37, 27, 42, 40)],
     ('east', 4): [(36, 33, 42, 40)],
 }
+# (facing south-east they go a pixel lower, as his mouth there is a pixel lower than in PixelLab's face)
+LOWER = {'south-east': 1}
 # ... and in these the art lost the cup, so the one he lifts in the frame before is put at his mouth: what it is, and its top left
 CUP_FRONT = ['..######', '###cccc#', '#hhbbbb#', '#hhbbbb#', '#ssvvvv#', '.#######']
 CUP_SIDE = ['..#####', '##cccc#', '#hbbbb#', '#hbbbb#', '#svvvv#', '.######']
 CUPS: dict[tuple[str, int], tuple[list[str], int, int]] = {
     ('south', 2): (CUP_FRONT, 27, 33), ('south', 3): (CUP_FRONT, 27, 30), ('south', 4): (CUP_FRONT, 27, 33),
-    ('south-west', 2): (CUP_SIDE, 20, 31), ('south-west', 3): (CUP_SIDE, 21, 30), ('south-west', 4): (CUP_SIDE, 20, 30),
+    ('south-west', 2): (CUP_SIDE, 20, 32), ('south-west', 3): (CUP_SIDE, 21, 31), ('south-west', 4): (CUP_SIDE, 20, 31),
 }
 # the cup's lit rim, side and shade, and his hand and its shade
 CUP_COLOURS = {'#': BLACK, 'c': (161, 98, 49, 255), 'b': (128, 78, 47, 255), 'v': (105, 63, 38, 255), 'h': (244, 206, 156, 255), 's': (217, 155, 89, 255)}
@@ -67,7 +69,11 @@ def finished(name: str, clip: Image.Image, idle: Image.Image, direction: str, i:
     _, dx, dy = find(standing, own, pixels(FACE[direction]))
     drinks = name == 'consume'
     hand_at_chin = drinks and direction == 'east' and 2 <= i <= 4
-    out = give_face(standing, own, direction, (dx, dy), IN_FRONT.get((direction, i), []) if drinks else [], line=hand_at_chin)
+    in_front = IN_FRONT.get((direction, i), []) if drinks else []
+    lower = LOWER.get(direction, 0)
+    out = give_face(standing, own, direction, (dx, dy), [] if lower else in_front, line=hand_at_chin)
+    if lower:
+        out = copy_over(own, out, inside(in_front), (0, lower))
     if drinks and (direction, i) in CUPS:
         art, left, top = CUPS[direction, i]
         for y, row in enumerate(art):
