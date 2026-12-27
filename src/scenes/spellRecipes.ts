@@ -18,7 +18,8 @@ export const CAST: Emitter[] = [
   { at: 'feet', carry: true, n: 1, kind: 'ring', r: [3, 12], grow: 0.3, thick: [1, 1], life: 'charge', ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.2, off: [0, 0, 0.6], fade: 'none' },
   { at: 'feet', carry: true, n: 5, kind: 'rune', shape: { ring: 15 }, swirl: 1.7, up: [5, 9], size: [5, 5], sj: 0, life: 'charge', ramp: 'magic', rampFrom: 1, rampTo: 3, glow: 1.6, fade: 'inout' },
   { at: 'feet', carry: true, rate: 36, dur: 'charge', kind: 'spark', shape: { ring: [13, 18] }, up: [14, 30], size: [2, 1], life: [0.3, 0.5], ramp: 'magic', glow: 2 },
-  { at: 'staff', n: 1, follow: true, kind: 'ember', size: [3, 6], grow: 0.2, sj: 0, life: 'charge', lifeAdd: 0.06, ramp: 'magic', rampTo: 3, glow: 2.6, fade: 'none' },
+  // a small blue flame round the staff's own: a pale ball there, inked like the rest, looked like one more hand
+  { at: 'staff', n: 1, follow: true, kind: 'flame', size: [3, 6], grow: 0.2, sj: 0, life: 'charge', lifeAdd: 0.06, ramp: 'magic', rampFrom: 2, rampTo: 1, glow: 2.6, fade: 'none' },
   { at: 'staff', rate: 22, dur: 'charge', kind: 'spark', shape: { sphere: 3 }, spread: 14, size: [2, 1], life: [0.2, 0.35], ramp: 'magic', glow: 2.2 },
 ];
 

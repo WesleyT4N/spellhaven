@@ -4,6 +4,7 @@
 import { assetData, assetImage } from '../engine/assets';
 import { cell, sprite, type Ctx } from '../engine/gfx';
 import type { Actor, Dir } from '../game/actors';
+import type { Area } from '../game/area';
 import { heldItem } from '../game/bag';
 import { STEP_HZ } from '../game/clock';
 import { itemRow, STAFF } from '../game/data/items';
@@ -11,6 +12,8 @@ import { MONSTERS } from '../game/data/monsters';
 import { spellRow } from '../game/data/spells';
 import { VILLAGERS } from '../game/data/villagers';
 import { HIT_FEEL, isDown } from '../game/hitFeel';
+import { heightAt } from '../game/height';
+import { areaHere } from '../game/here';
 import type { World } from '../game/world';
 import type { Tip } from './particles';
 import { kitColor, kitSprite } from './ui';
@@ -79,12 +82,25 @@ function mageClip(s: MageSheet, m: World['mage'], move: MageMove, floats: boolea
   return { clip, frame: m.state === 'dodge' || m.state === 'use' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames };
 }
 
+/** How much nearer than the mage his staff's glow is, in map pixels: more than the stage brings a card forward on raised ground (`CARD_NEARER` in stageShaders.ts), so the glow is never behind him. */
+const TIP_NEARER = 9;
+
+/**
+ * The place for a particle that should show on his picture `x` to the right of his feet and `up` above them. Coming
+ * nearer by as much as it goes up leaves it where it is on the screen. The stage lifts a particle by the ground under the
+ * particle itself, but his picture by the ground at his feet, so on a slope the difference is made up here: without it
+ * the glow slides off the staff.
+ */
+export function onMage(area: Area, m: { x: number; y: number }, x: number, up: number): Tip {
+  return { x, y: TIP_NEARER, h: up + TIP_NEARER + heightAt(area, m.x, m.y) - heightAt(area, m.x + x, m.y + TIP_NEARER) };
+}
+
 /** Where the tip of his staff is from his feet while he casts, in map pixels, in the frame `drawMage` shows: what the glow of a charging spell sits on. */
 export function staffTip(world: World, move: MageMove): Tip {
   const s = mageSheet(), m = world.mage;
-  if (!s) return { x: 0, h: 0 };
+  if (!s) return { x: 0, y: 0, h: 0 };
   const { clip, frame } = mageClip(s, m, move, false, false);
-  return { x: s.staffTip.across[m.dir] - s.foot.x, h: s.foot.y - (clip.tip?.[frame] ?? s.staffTip.held) };
+  return onMage(areaHere(world), m, s.staffTip.across[m.dir] - s.foot.x, s.foot.y - (clip.tip?.[frame] ?? s.staffTip.held));
 }
 
 /** The mage: the clip for what he is doing, in the row for the way he faces. */

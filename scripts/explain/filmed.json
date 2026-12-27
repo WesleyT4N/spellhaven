@@ -15,7 +15,7 @@
   "mage-spells": {
     "mage.md": "555fbc55a353",
     "runes.md": "d64ecdc7a3e2",
-    "spells.md": "9cc2b39dc28a",
+    "spells.md": "e174b19d231e",
     "states.md": "10290fb88d57",
     "skills.md": "3dd5b87c5943"
   },
@@ -89,7 +89,7 @@
   },
   "build-testing": {
     "build.md": "cb987fa5d833",
-    "testing.md": "3256a334f9d4",
+    "testing.md": "0a6f8362530e",
     "releases.md": "de8cf10cd77c",
     "verification-tools.md": "2239d03c2948"
   },
