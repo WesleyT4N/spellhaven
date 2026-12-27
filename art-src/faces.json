@@ -5,9 +5,9 @@
       "layout": "characters/mage/mage.json",
       "still": {
         "south": [[30, 33, 41, 37]],
-        "south-east": [[34, 33, 43, 37]],
+        "south-east": [[34, 33, 43, 38], [36, 39, 41, 40]],
         "east": [[36, 34, 42, 37]],
-        "south-west": [[28, 33, 37, 37]],
+        "south-west": [[28, 33, 37, 38], [30, 39, 35, 40]],
         "west": [[29, 34, 35, 37]]
       },
       "changes": {

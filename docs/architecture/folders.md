@@ -269,7 +269,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `scripts/mage.py` | Builds the mage's sheets with the staff in hand from the frames in `art-src/mage/clips/`, facing west mirrored from facing east |
 | `scripts/carry.py` | Builds the mage's carry and levitate sprites from the PixelLab sources |
 | `scripts/villagers.py` | `npm run villagers`: builds the villagers' standing and walking sheets from `art-src/villagers/`, with the standing frame's head in every step |
-| `scripts/steady.py` | Used by the scripts that build characters: finds a face in a frame and puts the standing frame's there, and makes the mage larger without touching his eyes, mouth or staff |
+| `scripts/steady.py` | Used by the scripts that build characters: finds a face in a frame and puts the standing frame's there (on the mage's front diagonals, the one drawn again in `art-src/mage/face-south-east.png`), and makes the mage larger without touching his eyes or staff |
 | `scripts/defenseart.py` | Builds the defenses' sprites and their icons from `art-src/defenses/` |
 | `scripts/upgradeart.py` | Builds the tower upgrades' sprites and the order book from `art-src/upgrades/`, leaving out the stew pot's fire and the smoke over its chimney, which are toon effects |
 | `scripts/storyart.py` | Draws the story's marker and edge arrow |
