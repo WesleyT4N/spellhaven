@@ -105,6 +105,23 @@ for (const name of Object.keys(faces)) {
 assert.deepEqual(wrong, [], `these frames do not have the face of the standing frame. Build them with it (scripts/steady.py), or say in art-src/faces.json why the face changes:\n${wrong.join('\n')}\n`);
 assert.ok(checked > 400, 'the faces were looked at');
 
+// ---- and the mage has two hands ----
+// PixelLab left a hand on his bag while that same arm throws, so he had three. The bag shows no skin in those frames: each
+// box is over the bag, clear of the throwing hand. The throw's first frame is him standing, with that hand still there.
+{
+  const SKIN = [0xf4ce9c, 0xcc925e, 0xc9884e, 0xe4af72, 0xd99b59, 0xf0bd7a];
+  const BAG: Record<string, Array<[number, number, number, number]>> = { south: [[25, 48, 28, 52]], 'south-west': [[25, 46, 28, 50]], east: [[31, 47, 38, 53]], west: [[34, 47, 40, 53]] };
+  const clips = clipsOf('characters/mage', parseObj(readFileSync(join(ASSETS, 'characters/mage/mage.json'), 'utf8')));
+  for (const [name, from] of [['cast', 1], ['castStrafe', 0]] as const) {
+    const clip = must(clips.find(c => c.name === name), `the mage's clip ${name}`);
+    for (const [dir, boxes] of Object.entries(BAG)) for (let i = from; i < clip.frames; i++) {
+      const f = must(clip.at(dir, i), `${name} facing ${dir}`);
+      const hand = pixelsOf(boxes, `his bag facing ${dir}`).filter(([x, y]) => SKIN.includes(pixel(f, x, y)));
+      assert.deepEqual(hand, [], `the mage, ${name}, facing ${dir}, frame ${i}: a third hand on his bag`);
+    }
+  }
+}
+
 // ---- and the mage's cells are drawn as they are ----
 // enlarged as it is drawn, a face comes out different from frame to frame on a real graphics card, which no test in Node or in a browser without one would see
 assert.ok(!('scale' in parseObj(readFileSync(join(ASSETS, 'characters/mage/mage.json'), 'utf8'))), 'mage.json has no scale: scripts/mage.py makes him larger');

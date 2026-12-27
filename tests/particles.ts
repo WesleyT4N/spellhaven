@@ -3,7 +3,10 @@
 // circle goes when the cast does, every play ends, and a held effect keeps going while it is held and stops after.
 import assert from 'node:assert/strict';
 import { SPELLS, everySpell, spellRow } from '../src/game/data/spells';
+import { hill } from '../src/game/areas/hill';
+import { heightAt } from '../src/game/height';
 import { HELD, HOLD_LEASE, Particles, look, noLook, rampFits, type Emitter, type Scene3 } from '../src/scenes/particles';
+import { onMage } from '../src/scenes/characterView';
 import { recipeFor } from '../src/scenes/spellBuilder';
 import { CAST, RECIPES, STAFF } from '../src/scenes/spellRecipes';
 import { BURSTS, STEADY } from '../src/scenes/worldRecipes';
@@ -49,7 +52,7 @@ for (const [id, list] of all) for (const e of list) assert.ok(rampFits(e.ramp ??
 function run(id: string, seed: number, secs: number, castFor = 0.6): Particles {
   const parts = new Particles(seed), r = recipeFor(id);
   if (!r) throw new Error(`no recipe ${id}`);
-  const shot = {}, scene = (t: number): Scene3 => ({ mage: { x: 100, y: 100, casting: t < castFor, tip: { x: 13, h: 36 } }, shotAt: s => (s === shot && t < 1 ? { x: 120 + t * 160, y: 100 } : null) });
+  const shot = {}, scene = (t: number): Scene3 => ({ mage: { x: 100, y: 100, casting: t < castFor, tip: { x: 13, y: 1, h: 36 } }, shotAt: s => (s === shot && t < 1 ? { x: 120 + t * 160, y: 100 } : null) });
   parts.start(CAST, { feet: { kind: 'mage' }, staff: { kind: 'tip' } }, 1, 0, castFor, true);
   let t = 0;
   for (; t < castFor; t += 1 / 60) parts.step(1 / 60, scene(t));
@@ -82,7 +85,7 @@ for (const s of everySpell()) {
 // the rune circle rides the mage while he charges, and goes as soon as his cast stops (cut short by a dodge)
 {
   const parts = new Particles(1);
-  let casting = true, x = 100, tip = { x: 13, h: 22 };
+  let casting = true, x = 100, tip = { x: 13, y: 1, h: 22 };
   const scene = (): Scene3 => ({ mage: { x, y: 100, casting, tip }, shotAt: () => null });
   parts.start(CAST, { feet: { kind: 'mage' }, staff: { kind: 'tip' } }, 1, 0, 2, true);
   for (let i = 0; i < 30; i++) parts.step(1 / 60, scene());
@@ -92,7 +95,7 @@ for (const s of everySpell()) {
   x = 110;
   parts.step(1 / 60, scene());
   assert.ok(Math.abs((ring?.x ?? 0) - before - 10) < 1e-6, 'the circle moves with him');
-  tip = { x: -14, h: 36 };
+  tip = { x: -14, y: 1, h: 36 };
   parts.step(1 / 60, scene());
   const glow = parts.list.find(p => p.fol === 'staff');
   assert.deepEqual([glow?.x, glow?.h], [96, 36], 'the glow stays on the tip of his staff as he lifts it');
@@ -103,6 +106,20 @@ for (const s of everySpell()) {
   assert.equal(parts.list.length, 0, 'and its loose sparks soon after');
 }
 
+// the glow stays on his staff on a slope: the stage lifts it by the ground under it, and his picture by the ground at his feet
+{
+  const m = { x: 25 * 32, y: 13.4 * 32 };
+  let sloping = 0;
+  for (const x of [-15, 12]) {
+    const tip = onMage(hill, m, x, 23), under = heightAt(hill, m.x + tip.x, m.y + tip.y), feet = heightAt(hill, m.x, m.y);
+    if (Math.abs(under - feet) > 2) sloping++;
+    // how far up the screen it is: its height, less how much nearer it stands
+    assert.ok(Math.abs(under + tip.h - tip.y - (feet + 23)) < 1e-9, 'the glow is as high on the screen as the tip of his staff');
+    assert.ok(tip.y > 7, 'and nearer than his picture, which raised ground brings forward 7');
+  }
+  assert.ok(sloping, 'the ground slopes there');
+}
+
 /** Check every particle of a sim is finite and looks sane. */
 function sane(parts: Particles, id: string): void {
   for (const p of parts.list) {
@@ -111,7 +128,7 @@ function sane(parts: Particles, id: string): void {
     assert.ok([l.size, l.r, l.g, l.b, l.a, l.radius, l.thick].every(Number.isFinite) && l.a >= 0 && l.a <= 1.0001, `${id}: a ${p.kind} looks wrong`);
   }
 }
-const still: Scene3 = { mage: { x: 0, y: 0, casting: false, tip: { x: 0, h: 0 } }, shotAt: () => null };
+const still: Scene3 = { mage: { x: 0, y: 0, casting: false, tip: { x: 0, y: 0, h: 0 } }, shotAt: () => null };
 
 // every world burst shows something, plays only at its own anchor, and is gone a few seconds later
 for (const [id, list] of Object.entries(BURSTS)) {

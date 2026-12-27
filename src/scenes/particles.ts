@@ -81,8 +81,8 @@ export type Anchor =
   | { kind: 'tip' }
   | { kind: 'shot'; shot: object; h: number };
 export interface Where { x: number; y: number; h: number }
-/** Where the tip of the mage's staff is from his feet: to the screen's right, and up. */
-export interface Tip { x: number; h: number }
+/** Where the tip of the mage's staff is from his feet: to the screen's right, toward the viewer, and up. */
+export interface Tip { x: number; y: number; h: number }
 /** What the plays need to know of the World each step: where the mage is (and if he is still casting, and his staff's tip), and which shots are in flight. */
 export interface Scene3 { mage: { x: number; y: number; casting: boolean; tip: Tip }; shotAt(shot: object): { x: number; y: number } | null }
 
@@ -206,8 +206,7 @@ export class Particles {
     if (a.kind === 'mage' || a.kind === 'tip') {
       if (play.cast && !w.mage.casting) return null;
       if (a.kind === 'mage') return { x: w.mage.x, y: w.mage.y, h: 0 };
-      // a pixel nearer than he stands, so what plays there is in front of the staff
-      return { x: w.mage.x + w.mage.tip.x, y: w.mage.y + 1, h: w.mage.tip.h };
+      return { x: w.mage.x + w.mage.tip.x, y: w.mage.y + w.mage.tip.y, h: w.mage.tip.h };
     }
     const p = w.shotAt(a.shot);
     return p ? { x: p.x, y: p.y, h: a.h } : null;
