@@ -6,10 +6,11 @@ standing frame, and every other frame gets that face where its own was.
 
 The mage's two diagonal faces are not PixelLab's: its own had no chin, a mouth under one eye and a different fringe, so he
 looked like someone else as he turned. art-src/mage/face-south-east.png is that face drawn again with the eyes, mouth,
-chin, hair and colours of his south one, and south-west is it mirrored (`steady_face`).
+chin, hair and colours of his south one, turned: the near cheek and ear show, and the mouth and chin sit toward the way he
+faces, as on his east one. South-west is it mirrored (`steady_face`).
 
 The mage is also made larger here (`enlarge`), 64px cells to 72px, by doubling 8 columns and 8 rows of pixels. They are
-picked so none runs through an eye (one runs through the mouth on the diagonals, which is drawn a pixel narrower for it), and the ones over his head move with it, so his face comes out the
+picked so none runs through an eye or the mouth, and the ones over his head move with it, so his face comes out the
 same in every frame. The game then draws his sheets as they are. It must not enlarge them itself: at 1.125 times every
 ninth pixel falls exactly between two of the sheet's, and a graphics card rounds that one way in one frame and the
 other way in the next.
@@ -41,7 +42,7 @@ SKIN_AND_HAIR = [bytes.fromhex(c) for c in ('f4f1ec', 'ddd7e1', 'a09ab0', 'b1acb
 # the columns and rows that are doubled: over his head (they move with it), and elsewhere. Four columns are left of
 # his feet's (32) and seven rows above it (52), so his feet land on (36, 59) of the larger cell. None runs through the
 # staff, which moves from frame to frame and would get thicker and thinner.
-HEAD_COLUMNS = {'south': (25, 38), 'south-east': (28, 35), 'east': (30, 37), 'south-west': (28, 35)}
+HEAD_COLUMNS = {'south': (25, 38), 'south-east': (28, 34), 'east': (30, 37), 'south-west': (29, 35)}
 COLUMNS = {'south': (3, 8, 13, 48, 54, 60), 'south-east': (3, 11, 19, 48, 54, 60), 'east': (3, 11, 21, 48, 54, 60), 'south-west': (3, 11, 19, 47, 53, 60)}
 HEAD_ROWS = (3, 11, 19, 27, 35)
 ROWS = (43, 51, 59)
