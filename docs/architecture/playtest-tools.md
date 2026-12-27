@@ -117,6 +117,7 @@ Opened from the title screen, a jumped game is played like any other and saves i
 | `town-shelf` | `day-3` | `area town; teach; clock 16:00; tp 9.4 7; face n; mana 100`: on the path up to the shelf behind the houses |
 | `town-slope` | `day-3` | `area town; teach; clock 9:00; tp 31.5 16.6; face s; mana 100`: at the top of the green slope from the square to the pond |
 | `town-level` | `day-2` | `grow; townxp 29`, Maren's cold hearth asked for and taken, `area town; tp 18.2 13.6; face n; mana 999`: before the hearth, and one fire spell on it is the job that takes the town to level 2 |
+| `town-huts` | `day-2` | `grow; clock 10:00; area town; tp 21 24.6; face w`: outside Tobin's hut as a new game has it, off to one side, so its side wall shows |
 | `town-store` | `day-5` | `grow`, three homes stone, `townlevel 4; gold 400; clock 10:00; area town; tp 28.8 12.6; face n`: at the stall, with the goods of levels 2 to 4 for sale and the next level's at the foot of the list |
 | `town-streets` | `day-5` | `grow`, everything built, `townlevel 7; gold 400; clock 17:30; area town; tp 25 16.6; face s`: on the square of the finished town before dusk, its roads cobbled and its lamps about to light |
 | `growing-town` | `day-2` | `grow; build farmhouse stone; townlevel 3; gold 400`, materials for the tower's first repairs, `area town; tp 26.6 18.3; face n`: at the load of stone on the square, with Tobin's home already stone |

@@ -268,7 +268,7 @@ export function inn(roof = true): Model {
   k.wrap(-1, 72, 150, 198, -2, 4, 73, 78).wrap(1, 148, 150, 198, -2, 4, 147, 142);
   k.triOf([-38, 4, 91], [-38, 4, 48], [-38, -2, 48], plaster, 0.76).triOf([39, 4, 91], [39, -2, 48], [39, 4, 48], plaster, 0.8);
   // the end walls, with the front's beams and stone base carried round, and their gables
-  k.wrap(-1, 8, 106, 192, 4, D, 9, 21).wrap(1, 211, 106, 192, 4, D, 210, 198);
+  k.wrap(-1, 8, 106, 192, 4, D, 9, 26).wrap(1, 211, 106, 192, 4, D, 210, 193);
   k.triOf([-101, 36, 117], [-101, D, 86], [-101, 4, 86], plaster, 0.76).triOf([102, 36, 117], [102, 4, 86], [102, D, 86], plaster, 0.8);
   if (!roof) return k.m;
   crossRoof(k, { x0: 1, x1: 219, cap: 38, top: 43, eave: 105, ridgeY: 36, eaveY: 0, back: D, l: 71, r: 148, capL: 108, capR: 112, meet: 70, bayEave: 104,
