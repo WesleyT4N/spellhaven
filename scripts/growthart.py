@@ -193,6 +193,8 @@ def farm_stone(farm, mask):
 
 # --- the huts ------------------------------------------------------------------------------------------------------
 HUT_W, FAR_CUT = 120, 16
+# How far the hut's walls stand in from the edges of its roof, and how wide the post at each corner is.
+HUT_EAVE, HUT_POST = 8, 8
 
 
 def hut(name, roof, wall, patches, seed):
@@ -200,13 +202,23 @@ def hut(name, roof, wall, patches, seed):
     farm = load('farmhouse')
     x0 = 40
     a = farm[:, x0:x0 + HUT_W].copy()
-    # no window in the gable: the boards beside it carried across
-    a[88:119, 44:78] = np.concatenate([a[88:119, 27:44], a[88:119, 27:44][:, ::-1]], axis=1)
+    # no window in the gable: the boards under it carried up
+    boards = a[120:131, 44:78]
+    a[88:120, 44:78] = np.concatenate([boards[::-1], boards, boards[::-1]], axis=0)[-32:]
     slope = lambda x: 0.86 * abs(x - 59.5)
-    for x in range(44, 78): # what the copy put above the roof's front edge is roof again
-        edge = int(62 + slope(x)) + 5
-        if edge > 88: a[88:edge, x] = farm[88:edge, x0 + x]
     a = np.concatenate([a[:118], a[134:]], axis=0)
+    # the roof reaches out past the walls, as the farmhouse's does: nothing under it but the farmhouse's own corner posts,
+    # which stand where the crop cut its windows in half
+    beam = 125
+    for x in range(HUT_EAVE):
+        under = int(62 + slope(x)) + 1 + x // 2
+        a[under:, [x, HUT_W - 1 - x]] = 0
+    left, right = HUT_EAVE + HUT_POST, HUT_W - HUT_EAVE - HUT_POST
+    a[beam:, HUT_EAVE:left] = farm[beam + 16:, 11:11 + HUT_POST]
+    a[beam:, right - 1:HUT_W - HUT_EAVE] = farm[beam + 16:, 187 - HUT_POST:188]
+    # the join between two boards that fell right beside each post
+    a[beam:, left + 1] = a[beam:, left + 4]
+    a[beam:, right - 3] = a[beam:, right - 5]
     h = a.shape[0]
     yy, xx = np.mgrid[0:h, 0:HUT_W]
     a[yy < slope(xx) + FAR_CUT] = 0
