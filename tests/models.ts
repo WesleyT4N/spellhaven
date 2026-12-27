@@ -66,6 +66,22 @@ const tests: Record<string, () => Promise<void> | void> = {
     const { w, h } = pngSize('props/mountain.png');
     for (const m of SOURCES['props/mountain.png'] ?? []) for (const f of m.faces) if (!f.tex) for (const [u, v] of f.uv) assert.ok(u >= 0 && u <= w && v >= 0 && v <= h, `(${u}, ${v}) on a sheet ${w} by ${h}`);
   },
+  'a hut keeps its side walls under its roof: they show past it neither at the top nor at the back'() {
+    const huts = Object.entries(SOURCES).filter(([sprite]) => sprite.startsWith('props/hut-'));
+    assert.equal(huts.length, 4);
+    for (const [sprite, shapes] of huts) for (const m of shapes) {
+      const differ = (f: Face, k: 0 | 1): boolean => f.p.some(q => Math.abs(q[k] - f.p[0][k]) > 0.01);
+      const roof = m.faces.filter(f => differ(f, 0) && differ(f, 1)).flatMap(f => f.p), sides = m.faces.filter(f => !differ(f, 0)).flatMap(f => f.p);
+      assert.ok(roof.length > 0 && sides.length > 0, `${sprite}: a roof and side walls`);
+      const half = Math.max(...roof.map(q => q[0])), ridge = Math.max(...roof.map(q => q[2])), eave = Math.min(...roof.map(q => q[2]));
+      const back = Math.max(...roof.map(q => q[1]));
+      for (const [x, y, h] of sides) {
+        assert.ok(Math.abs(x) < half - 4, `${sprite}: a side wall at ${x} under a roof ${half} to each side`);
+        assert.ok(h <= ridge + (eave - ridge) * Math.abs(x) / half, `${sprite}: a side wall ${h} high at ${x}, over its roof`);
+        assert.ok(y <= back, `${sprite}: a side wall ${y} back, behind its roof's end at ${back}`);
+      }
+    }
+  },
   async 'the glTF validator finds no error or warning in any file'() {
     for (const f of onDisk) {
       const at = join(MODELS_DIR, f);

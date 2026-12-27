@@ -299,12 +299,14 @@ void main(){ ${UNPACK}
 }`;
 
 export const FRAG_CARD = LIT + `
+// the most pixels of a model's picture that are mixed into one of the screen's
+const float SQUEEZED = 12.0;
 in vec4 vMapS; in vec3 vUVS; in vec4 vMisc; in vec3 vSunFoot; in vec3 vLampFoot; in float vBase;
 ${SHADE_AT}
 uniform sampler2D uAtlas0; uniform sampler2D uAtlas1; uniform vec2 uSize0; uniform vec2 uSize1;
 out vec4 o;
 void main(){ ${UNPACK}
-  vec2 w = fwidth(vUV);
+  vec2 w = fwidth(vUV), acrossX = dFdx(vUV), acrossY = dFdy(vUV);
   vec4 a = texAA(uAtlas0, vUV, w, uSize0), b = texAA(uAtlas1, vUV, w, uSize1);
   vec4 t = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? a : b;
   if (t.a < 0.04) discard;
@@ -316,6 +318,19 @@ void main(){ ${UNPACK}
   bool card = floor(floor(vMisc.x + 0.5) / 4.0) >= ${CARD.toFixed(1)};
   // a model is solid to its very edge: a softened one would let the grass behind shine through between it and its outline
   if (!card) t /= t.a;
+  // a wall seen nearly from its end has many pixels of its picture in one of the screen's: they are mixed, about a
+  // game pixel's worth, or the one that is met draws a thin dark line between two boards as a black streak
+  vec2 along = dot(acrossX, acrossX) > dot(acrossY, acrossY) ? acrossX : acrossY;
+  float many = length(along);
+  if (!card && many > 1.5) {
+    vec2 size = mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? uSize0 : uSize1, reach = normalize(along) * min(many * 2.5, SQUEEZED);
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < int(SQUEEZED); i++) {
+      vec2 at = (floor(vUV + reach * ((float(i) + 0.5) / SQUEEZED - 0.5)) + 0.5) / size;
+      sum += mod(floor(vMisc.x + 0.5), 4.0) < 0.5 ? textureLod(uAtlas0, at, 0.0) : textureLod(uAtlas1, at, 0.0);
+    }
+    if (sum.a > 0.0) t = mix(t, sum / sum.a, smoothstep(1.5, 2.5, many));
+  }
   vec3 n = -cross(dFdx(vMap), dFdy(vMap));
   vec3 un = normalize(n), sunWay = normalize(toSun());
   // a model's face takes the sun by how far it turns to it, and the sky by how far it looks up; under it all is the

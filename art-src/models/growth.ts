@@ -49,9 +49,10 @@ const BOARDS = 'props/boards.png', STONES = 'props/stone-stack.png';
 
 function hut(): Model {
   // the farmhouse's gable cut down to 120 wide, its roof's far end 16 rows lower (growthart.py, `hut`)
-  const k = new Kit(60, 166), on = gableFront(k, 120, 46, 98, 2, 0);
-  k.wrap(-1, 1, 92, 166, 2, 54, 2, 18).wrap(1, 119, 92, 166, 2, 54, 118, 102);
-  void on;
+  const k = new Kit(60, 166);
+  gableFront(k, 120, 46, 98, 2, 0);
+  // the side walls stand in under the eaves and stop short of the roof's far end, so neither shows past it
+  k.wrap(-1, 9, 92, 166, 2, 47, 10, 25).wrap(1, 111, 92, 166, 2, 47, 110, 95);
   return k.m;
 }
 
