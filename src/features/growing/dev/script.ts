@@ -2,7 +2,7 @@
 // editor shows it on.
 import { entryOf, REMARK, type EntryRow, type ScriptEntry } from '../../../dev/scriptEntry';
 import { villagerRow } from '../../../game/data/villagers';
-import { setPropStage } from '../../../game/requests';
+import { setPropStage } from '../../../game/stages';
 import { newGame } from '../../../game/world';
 import { keysOf } from '../../../guards';
 import type { Overlay } from '../../../scenes/overlays/overlay';

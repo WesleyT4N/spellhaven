@@ -1,7 +1,7 @@
 // The request table. Stream G (requests and rewards) owns it. The ten rows are the drafts in the design doc's
 // Villagers tab ("The ten requests for the first week"): who asks, where it comes from and the ways to solve it
 // follow that table. Every number, the days and the spots on the map are placeholders for Wes
-// to edit. The words are not here: every line of a request is in the script (script/script.json, see ../script.ts). How a request is opened, solved and paid is in ../requests.ts.
+// to edit. The words are not here: every line of a request is in the script (script/script.json, see ../script.ts). How a request is opened, solved and paid is in ../requests.ts, and how each kind of goal is counted in ../goals.ts.
 import type { Feet } from '../actors';
 import { TILE } from '../area';
 import type { Tag, Target } from '../effects';

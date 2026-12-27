@@ -9,7 +9,7 @@ import { requestRow } from '../src/game/data/requests';
 import { eventsOf } from '../src/game/events';
 import { areaHere, stateIn } from '../src/game/here';
 import { reachTarget } from '../src/game/reach';
-import { propStage } from '../src/game/requests';
+import { propStage } from '../src/game/stages';
 import { WALL_STEPS } from '../src/game/spells';
 import { covered, damsOf, HIGH_LEVEL, HIGH_TIDE, LOW_LEVEL, LOW_TIDE, tideArea, tideLevel, underTide } from '../src/game/tide';
 import { tideMark } from '../src/game/areas/sea';

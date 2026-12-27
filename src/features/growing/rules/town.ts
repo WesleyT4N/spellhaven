@@ -25,7 +25,7 @@ import { actorsHere, areaIn, stateIn } from '../../../game/here';
 import type { Intent } from '../../../game/intent';
 import { clearLand } from '../../../game/land';
 import { nearUse } from '../../../game/reach';
-import { propStage } from '../../../game/requests';
+import { propStage } from '../../../game/stages';
 import { addFriendship, villagerAlive } from '../../../game/villagers';
 import { VILLAGERS } from '../../../game/data/villagers';
 import type { World } from '../../../game/world';

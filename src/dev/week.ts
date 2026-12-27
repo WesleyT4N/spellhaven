@@ -19,7 +19,8 @@ import { DEFENSE, INN_DOOR, innHealth, nightOn, placeSpot } from '../game/defens
 import type { GameEvent } from '../game/events';
 import { ripe } from '../game/gather';
 import { unlocked } from '../game/progress';
-import { boardRequests, handIn, leaves, openRequests, questsLeft } from '../game/requests';
+import { handIn, leaves } from '../game/goals';
+import { boardRequests, openRequests, questsLeft } from '../game/requests';
 import { BOULDER, TARGET_BOLT, TARGET_SPRAY } from '../game/data/requestProps';
 import { REQUESTS, type RequestRow } from '../game/data/requests';
 import { LESSONS } from '../game/data/story';

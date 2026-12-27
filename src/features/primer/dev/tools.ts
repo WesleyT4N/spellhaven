@@ -2,7 +2,9 @@
 import { LESSONS } from '../../../game/data/story';
 import { requestRow } from '../../../game/data/requests';
 import { isShapeId } from '../../../game/data/spells';
-import { leaves, openRequest, setPropStage } from '../../../game/requests';
+import { leaves } from '../../../game/goals';
+import { openRequest } from '../../../game/requests';
+import { setPropStage } from '../../../game/stages';
 import { learnShape } from '../../../game/runes';
 import type { World } from '../../../game/world';
 import type { FeatureTools } from '../../kinds';

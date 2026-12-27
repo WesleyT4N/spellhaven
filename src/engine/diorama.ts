@@ -31,6 +31,8 @@ import { ToonFx } from './toonFx';
 
 export { PITCH, eachCorner, type Four } from './stageLists';
 
+/** How much more of the hills than the screen shows is drawn on every side, for what reads the ground beside it: soft shadows, and the sheet that floats over it (map pixels). */
+const EDGE = 24;
 const GROUND = new Plane(new Vector3(0, 1, 0), 0), STILL = [0, 0, 0, 0] as const;
 
 /**
@@ -530,6 +532,20 @@ export class Diorama {
     u.uPlainLight.value.set(sc.r + su.r * 0.7, sc.g + su.g * 0.7, sc.b + su.b * 0.7);
   }
 
+  /** How far below the screen ground can lie and still show on it, because it is high, as a share of the screen's height. */
+  private get belowView(): number { return this.rise.max * 1.2 / this.cam.viewH; }
+
+  /**
+   * Tell the hills which part of the map this frame can show: what lies under the corners of the screen if it is level,
+   * and further down what is raised into view. A cutscene's shot may look from anywhere, so it gets all of it.
+   */
+  private showHills(): void {
+    const { viewW, viewH, lens } = this.cam, foot = viewH * (1 + this.belowView);
+    const nw = this.ground(0, 0), ne = this.ground(viewW, 0), sw = this.ground(0, foot), se = this.ground(viewW, foot);
+    if (lens || !nw || !ne || !sw || !se) this.rise.show(-Infinity, -Infinity, Infinity, Infinity);
+    else this.rise.show(Math.min(nw.x, sw.x) - EDGE, Math.min(nw.y, ne.y) - EDGE, Math.max(ne.x, se.x) + EDGE, Math.max(sw.y, se.y) + EDGE);
+  }
+
   /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */
   end(look: DioramaLook, overRect: { x: number; y: number; w: number; h: number }, time: number, frontLift: number, focus: { x: number; y: number }): void {
     const r = this.r, canvas = r.domElement, cam = this.cam, u = this.u;
@@ -561,12 +577,12 @@ export class Diorama {
     level.length = 0;
     const lay = (ax: number, ay: number, bx: number, by: number): void => level.quad(ax, ay, 0, bx, ay, 0, ax, by, 0, bx, by, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     const hole = this.hole;
-    if (hills.length) hills.sun(look.lean, look.reach);
+    if (hills.length) { this.showHills(); hills.sun(look.lean, look.reach); }
     else if (!hole) lay(gx0, gy0, gx1, gy1);
     else { lay(gx0, gy0, gx1, hole.y0); lay(gx0, hole.y0, hole.x0, hole.y1); lay(hole.x1, hole.y0, gx1, hole.y1); lay(gx0, hole.y1, gx1, gy1); }
     level.sync();
     // high ground is drawn further up the screen than its place in this picture, so the picture shows what is below the screen too
-    const k = hills.max * 1.2 / cam.viewH, below = this.below;
+    const k = this.belowView, below = this.below;
     u.uBelow.value = k;
     this.squeeze.set(1, 0, 0, 0, 0, 1 / (1 + k), 0, k / (1 + k), 0, 0, 1, 0, 0, 0, 0, 1);
     below.projectionMatrix.multiplyMatrices(this.squeeze, this.camera.projectionMatrix);

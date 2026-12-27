@@ -24,7 +24,7 @@ import { beatRow, LESSONS, TOWN_NAMES } from '../game/data/story';
 import { VILLAGERS } from '../game/data/villagers';
 import type { GameEvent } from '../game/events';
 import { newsLine, type Happening } from '../game/memory';
-import { leaves } from '../game/requests';
+import { leaves } from '../game/goals';
 import { featurePreview } from '../features/tools';
 import { FEATURE_SPEAKERS } from '../features/views';
 import { fill, withTown } from '../game/script';
