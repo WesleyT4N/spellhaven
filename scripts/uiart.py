@@ -22,10 +22,9 @@ and each ring gets its colour (outline, lit or shaded wood, inner line, paper). 
 
 Each piece's size and 9-slice margins are written into assets/ui/kit.json.
 
-The fonts: art-src/fonts/PixelifySans-Variable.ttf (SIL Open Font License, art-src/fonts/OFL-PixelifySans.txt) is cut
-into two fixed weights, assets/ui/fonts/PixelifySans-SemiBold.ttf for titles and PixelifySans-Medium.ttf for the
-rest, since a canvas cannot pick a variable font's weight from a font file loaded under its own name. The cut also takes
-out the font's joined letters ("fi", "ff", "fl"): it draws "fi" as one glyph that reads as an A.
+The fonts: Jersey 10, 15, 20 and 25 (SIL Open Font License, art-src/fonts/OFL-Jersey.txt), one design drawn at four
+sizes, its capitals that many dots high. Each is cut from art-src/fonts/ to the letters the game can show and saved in
+assets/ui/fonts/. src/scenes/ui.ts picks the drawing whose dots fit the screen's pixels.
 """
 import json
 import random
@@ -234,23 +233,16 @@ def pieces() -> dict[str, tuple[Image.Image, int, str]]:
     return out
 
 
-def drop_joined_letters(font) -> None:
-    """Takes out the font's `liga` feature, which draws "fi" as one glyph that reads as an A ("first" as "Arst")."""
-    joined = [record.Feature for record in font['GSUB'].table.FeatureList.FeatureRecord if record.FeatureTag == 'liga']
-    if not joined:
-        raise ValueError('the font has no liga feature to take out')
-    for feature in joined:
-        feature.LookupListIndex = []
-        feature.LookupCount = 0
-
-
 def fonts() -> None:
+    from fontTools import subset
     from fontTools.ttLib import TTFont
-    from fontTools.varLib import instancer
-    for weight, name in ((600, 'PixelifySans-SemiBold.ttf'), (500, 'PixelifySans-Medium.ttf')):
-        font = TTFont(str(ROOT / 'art-src' / 'fonts' / 'PixelifySans-Variable.ttf'))
-        instancer.instantiateVariableFont(font, {'wght': weight}, inplace=True)
-        drop_joined_letters(font)
+    letters = [*range(0x20, 0x7f), 0xd7, *range(0x2010, 0x2027), 0x2212]
+    for dots in (10, 15, 20, 25):
+        name = f'Jersey{dots}-Regular.ttf'
+        font = TTFont(str(ROOT / 'art-src' / 'fonts' / name), recalcTimestamp=False)
+        cut = subset.Subsetter(subset.Options(layout_features=['kern', 'mark', 'ccmp'], name_IDs=['*'], notdef_outline=True))
+        cut.populate(unicodes=letters)
+        cut.subset(font)
         font.save(str(FONTS / name))
         print(f'assets/ui/fonts/{name}')
 
@@ -272,7 +264,7 @@ def main() -> None:
         kit['sprites'][name] = {'w': im.width, 'h': im.height, 'note': note}
         print(f'assets/ui/kit/{name}.png {im.width}x{im.height}')
     kit['style'] = 'Cozy wooden frames: honey wood round cream paper, drawn by scripts/uiart.py'
-    kit['fonts'] = {'heading': 'Pixelify Sans SemiBold, 24px and up', 'body': 'Pixelify Sans Medium', 'keycap': 'Silkscreen at 8px',
+    kit['fonts'] = {'all': 'Jersey 10, 15, 20 and 25: one design at four sizes, picked by uiFont in src/scenes/ui.ts',
                     'license': 'SIL Open Font License'}
     kit_path.write_text(json.dumps(kit, indent=1) + '\n')
     fonts()
