@@ -2,9 +2,7 @@
  "style": "Cozy wooden frames: honey wood round cream paper, drawn by scripts/uiart.py",
  "scale_note": "Sprites are at native game pixels (640x384 screen). Render with nearest-neighbour scaling.",
  "fonts": {
-  "heading": "Pixelify Sans SemiBold, 24px and up",
-  "body": "Pixelify Sans Medium",
-  "keycap": "Silkscreen at 8px",
+  "all": "Jersey 10, 15, 20 and 25: one design at four sizes, picked by uiFont in src/scenes/ui.ts",
   "license": "SIL Open Font License"
  },
  "colors": {

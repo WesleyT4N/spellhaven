@@ -118,7 +118,7 @@ export class Shot {
 
   // ---- what is drawn over the game ----
 
-  font(size: number, title = false): void { this.c.font = `${size}px "Digits", "${title ? 'UI Title' : 'UI Body'}", monospace`; }
+  font(size: number, title = false): void { this.c.font = title ? `${size * 1.12}px "Jersey 25", monospace` : `${size * 1.22}px "Jersey 15", monospace`; }
   text(text: string, x: number, y: number, o: { size?: number; color?: string; align?: CanvasTextAlign; title?: boolean } = {}): void {
     this.font(o.size ?? 26, o.title);
     this.c.textAlign = o.align ?? 'left'; this.c.textBaseline = 'middle';

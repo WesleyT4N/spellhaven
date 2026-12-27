@@ -4,6 +4,7 @@
 import { assetData, assetImage, loadFont } from '../engine/assets';
 import { nineSlice, sprite, type Ctx, type Slice } from '../engine/gfx';
 import { touchActive } from '../engine/input';
+import { must } from '../must';
 import { feelHighlight } from './menuFeel';
 import { wrap } from './overlays/wrap';
 
@@ -17,12 +18,27 @@ export const kitSprite = (name: string): string => `ui/kit/${name}.png`;
 /** A kit colour by name ('ink', 'cream', 'hp' ...), or a fallback when the kit is not loaded. */
 export const kitColor = (name: string, fallback = '#000'): string => kit()?.colors[name] ?? fallback;
 
-/** The UI's two typefaces, files under assets/ui/fonts/: titles (24px and up) and everything else. `scale` sizes a face
- *  so its letters take about the room the layouts were made for. */
-const TITLE_FONT = { family: 'UI Title', file: 'ui/fonts/PixelifySans-SemiBold.ttf', scale: 0.75 };
-const BODY_FONT = { family: 'UI Body', file: 'ui/fonts/PixelifySans-Medium.ttf', scale: 0.68 };
-/** Load both UI typefaces. Call before the first screen. */
-export const loadUiFonts = (): Promise<unknown> => Promise.all([TITLE_FONT, BODY_FONT].map(f => loadFont(f.family, f.file)));
+/** The UI's typeface, Jersey, in its four drawings (files under assets/ui/fonts/): `caps` is how many dots high its capitals are, `em` how many dots its font size is. */
+const FACES = ([[10, 56 / 3], [15, 27], [20, 34], [25, 41]] as const).map(([caps, em]) => ({ caps, em, family: `Jersey ${caps}`, file: `ui/fonts/Jersey${caps}-Regular.ttf` }));
+/** How high the capitals are at a size the layouts ask for, in game pixels: 7.5 at the body's 16, 12.5 at a title's 24. */
+const capsAt = (size: number): number => size * (size >= 24 ? 25 / 48 : 15 / 32);
+/** How far, up or down, a letter may be from the size asked for so that its dots fill whole pixels of the screen. */
+const SMALLER = 0.88, BIGGER = 1.12;
+/** Load the UI typeface. Call before the first screen. */
+export const loadUiFonts = (): Promise<unknown> => Promise.all(FACES.map(f => loadFont(f.family, f.file)));
+
+/** Pixels of the screen to a game pixel, and the fonts worked out for it so far, by size (below zero with touch controls). */
+let dots = 1;
+const fonts = new Map<number, string>();
+/** Say how many of the screen's pixels a game pixel covers where text is drawn, so letters can be fitted to them. */
+export function setTextPixels(scale: number): void {
+  if (scale === dots) return;
+  dots = scale;
+  fonts.clear();
+}
+/** A place in game pixels moved to the nearest whole pixel of the screen. */
+const onPixel = (v: number): number => Math.round(v * dots) / dots;
+
 /**
  * How much bigger text is drawn while the touch controls are on screen. A phone held sideways shows the game's
  * 384 rows in about as many CSS pixels, so text at the size the layouts were made for reads too small there.
@@ -32,10 +48,22 @@ export const TOUCH_TEXT = 1.25;
 export const textScale = (): number => (touchActive() ? TOUCH_TEXT : 1);
 /** A gap between lines of text, in game pixels, grown with the text: `h` is the gap at the layouts' own size. */
 export const lineH = (h: number): number => Math.round(h * textScale());
-/** A canvas font at a size in game pixels: the title face from 24px up, the body face below. With touch controls the letters are drawn TOUCH_TEXT bigger. */
+/**
+ * A canvas font at a size in game pixels. With touch controls the letters are drawn TOUCH_TEXT bigger.
+ * A letter's dots look uneven and soft when they do not fill whole pixels of the screen. So of the four drawings, each at
+ * a whole number of pixels a dot, it takes the finest that comes near the size asked for. Where none does (a few window
+ * sizes), it draws the letters at the size itself.
+ */
 export function uiFont(size: number): string {
-  const f = size >= 24 ? TITLE_FONT : BODY_FONT;
-  return `${Math.round(size * f.scale * textScale() * 10) / 10}px "${f.family}", monospace`;
+  const key = touchActive() ? -size : size, known = fonts.get(key);
+  if (known) return known;
+  const want = capsAt(size) * textScale() * dots;
+  const near = FACES.map(f => ({ face: f, px: Math.max(1, Math.round(want / f.caps)) }))
+    .filter(f => f.px * f.face.caps >= want * SMALLER && f.px * f.face.caps <= want * BIGGER).pop();
+  const face = near?.face ?? must(FACES.filter(f => f.caps <= want).pop() ?? FACES[0], 'a drawing of the font'), px = near?.px ?? want / face.caps;
+  const font = `${Math.round(face.em * px / dots * 1000) / 1000}px "${face.family}", monospace`;
+  fonts.set(key, font);
+  return font;
 }
 
 /**
@@ -149,8 +177,10 @@ export function xpBar(c: Ctx, x: number, y: number, amount: number): void {
 /** Text in the UI font. Outlined cream text reads over the world; plain ink text goes on parchment. */
 export function label(c: Ctx, text: string, x: number, y: number, o: { size?: number; align?: CanvasTextAlign; color?: string; outline?: boolean } = {}): void {
   c.font = uiFont(o.size ?? 16);
-  c.textAlign = o.align ?? 'left';
+  c.textAlign = 'left';
   c.textBaseline = 'alphabetic';
+  if (o.align && o.align !== 'left') { const w = c.measureText(text).width; x -= o.align === 'center' ? w / 2 : w; }
+  x = onPixel(x); y = onPixel(y);
   if (o.outline) {
     c.lineJoin = 'round';
     c.lineWidth = (o.size ?? 16) >= 24 ? 3 : 2; // thinner round small letters, or the outline fills them in

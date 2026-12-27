@@ -41,7 +41,7 @@ import { QuestLogOverlay } from '../scenes/overlays/requests';
 import { TalkOverlay } from '../scenes/overlays/talk';
 import { WeekSummaryOverlay } from '../scenes/overlays/weekSummary';
 import { talkTag } from '../scenes/requestText';
-import { loadUiFonts } from '../scenes/ui';
+import { loadUiFonts, setTextPixels } from '../scenes/ui';
 import { drawQuest, drawQuestText } from '../scenes/questView';
 import { drawToasts } from '../scenes/toasts';
 import { storySpeaker } from './scriptCatalogue';
@@ -428,6 +428,7 @@ class Stage {
     const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssW * b.h / b.w * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     const scale = canvas.width / b.w;
+    setTextPixels(scale);
     layer.imageSmoothingEnabled = false;
     layer.clearRect(0, 0, view.w, H);
     if (this.scene?.backdrop !== 'none') { layer.fillStyle = 'rgb(12, 10, 24)'; layer.fillRect(0, 0, view.w, H); }

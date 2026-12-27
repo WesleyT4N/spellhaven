@@ -1,13 +1,9 @@
 // The part of the film script that runs inside the game's page (scripts/explain.ts bundles it in): it plays a
 // section's scenes frame by frame on the dev hook's stopped clock and hands each frame back as a JPEG.
-import digits from '../../assets/ui/fonts/Silkscreen-Regular.ttf';
 import { must } from '../../src/must';
 import type { Section, VoiceLine } from './section';
 import { FPS, H, Shot, W, type SoundCue } from './shot';
 import { SECTIONS } from './sections';
-
-// the UI font's 5 reads as an S, which will not do for real numbers: the figures alone come from the keycaps' font
-const DIGITS = new FontFace('Digits', `url(${digits})`, { unicodeRange: 'U+30-39' });
 
 const nextFrame = (): Promise<void> => new Promise(r => requestAnimationFrame(() => r()));
 
@@ -19,7 +15,6 @@ class Filming {
 
   /** Open a scene. Returns how many frames it takes. */
   async open(id: string, scene: number, line: VoiceLine, only: number[] | null, screens: Readonly<Record<string, string>>): Promise<number> {
-    document.fonts.add(await DIGITS.load());
     this.section = must(SECTIONS.find(s => s.id === id), `the section ${id}`);
     this.scene = scene;
     const sc = must(this.section.scenes[scene], `scene ${scene}`), secs = line.secs + (sc.tail ?? 0.45);

@@ -17,7 +17,7 @@ import { settings } from './scenes/settings';
 import { feelFrame, feelStill } from './scenes/menuFeel';
 import { PlayScene } from './scenes/play';
 import { TitleScene } from './scenes/title';
-import { loadUiFonts, uiFont } from './scenes/ui';
+import { loadUiFonts, setTextPixels, uiFont } from './scenes/ui';
 import { hd, installHd } from './scenes/hdView';
 import { elementById } from './guards';
 import { must } from './must';
@@ -66,6 +66,7 @@ function fit(): void {
   const backW = Math.max(1, Math.round(cw * dpr)), backH = Math.max(1, Math.round(ch * dpr));
   if (canvas.width !== backW || canvas.height !== backH) { canvas.width = backW; canvas.height = backH; }
   scale = canvas.width / view.w;
+  setTextPixels(scale);
   stageRows = DEV_TOOLS ? dev.stageRows : 1600;
   stale = true; // resizing a canvas wipes it
 }
