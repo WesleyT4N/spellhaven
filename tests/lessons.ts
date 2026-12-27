@@ -6,7 +6,7 @@ import { TWIN_RUNES } from '../src/game/data/skills';
 import { START_SHAPES } from '../src/game/data/spells';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { BARE, OVERGROWN, STONE, stoneReady } from '../src/game/lessons';
-import { propStage } from '../src/game/requests';
+import { propStage } from '../src/game/stages';
 import { shapeKnown } from '../src/game/runes';
 import { loadSave, saveText } from '../src/game/save';
 import { RING_LESSON_HEARTS } from '../src/game/story';

@@ -7,7 +7,9 @@ import { TOWN } from './defense/state';
 import { eventsOf, type GameEvent } from './events';
 import { remember } from './memory';
 import type { Tag } from './effects';
-import { leaves, openRequests, propBusy, propStage, setPropStage } from './requests';
+import { leaves } from './goals';
+import { openRequests, propBusy } from './requests';
+import { propStage, setPropStage } from './stages';
 import type { World } from './world';
 
 /** Called once per step by stepWorld, before the requests read the step: this step's spells on the town's props. */

@@ -51,7 +51,9 @@ import { isBoss, monsterRow, MONSTERS, RESIST_DAMAGE, WEAK_DAMAGE } from '../src
 import { MONSTER, spawnMonster } from '../src/game/monsters';
 import { AIM_CONE, aimShot, SHOT_PAD, WALL_STEPS } from '../src/game/spells';
 import { grant, levelOf, skillPoints, unlocked } from '../src/game/progress';
-import { leaves, noteDeed, propStage, requestProgress, type RequestStatus } from '../src/game/requests';
+import { leaves } from '../src/game/goals';
+import { noteDeed, requestProgress, type RequestStatus } from '../src/game/requests';
+import { propStage } from '../src/game/stages';
 import { DISCOVERY_XP, SHAPE_XP, FIZZLE_MANA, runeKnown, runeSlots } from '../src/game/runes';
 import { newRng, pick, rand, randInt } from '../src/game/rng';
 import { loadSave, saveText } from '../src/game/save';

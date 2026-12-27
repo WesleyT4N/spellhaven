@@ -9,7 +9,7 @@ import { town } from '../src/game/areas/town';
 import { LAND } from '../src/game/data/land';
 import { eventsOf, type GameEvent } from '../src/game/events';
 import { type AreaLand, burningAt, cellMiddle, dampAt, landCell, landIn, light, tallAt, tallMask, wadingAt } from '../src/game/land';
-import { propStage } from '../src/game/requests';
+import { propStage } from '../src/game/stages';
 import { loadSave, saveText } from '../src/game/save';
 import { propStateOf } from '../src/game/states';
 import { newWorld, type World } from '../src/game/world';

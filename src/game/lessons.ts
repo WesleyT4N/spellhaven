@@ -9,7 +9,7 @@
 // The stone's state is its prop stage (requests.ts, propStage): 0 overgrown, 1 bare. It never grows back.
 import { areaOf } from './areas';
 import { eventsOf, type GameEvent } from './events';
-import { propStage, setPropStage } from './requests';
+import { propStage, setPropStage } from './stages';
 import { learnShape, shapeKnown } from './runes';
 import type { World } from './world';
 

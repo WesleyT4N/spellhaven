@@ -12,9 +12,11 @@ import { SPELLS } from '../src/game/data/spells';
 import { VILLAGERS } from '../src/game/data/villagers';
 import { TAGS } from '../src/game/effects';
 import { eventsOf, type GameEvent } from '../src/game/events';
+import { handIn, leaves } from '../src/game/goals';
 import {
-  boardRequests, handIn, lastDay, leaves, noteDeed, openRequest, openRequests, propStage, requestProgress, stepRequests, takenRequests, trackedRequest, villagerMark,
+  boardRequests, lastDay, noteDeed, openRequest, openRequests, requestProgress, stepRequests, takenRequests, trackedRequest, villagerMark,
 } from '../src/game/requests';
+import { propStage } from '../src/game/stages';
 import { landEffect } from '../src/game/effects';
 import { IDLE } from '../src/game/intent';
 import { propStateOf, STATE_STEPS } from '../src/game/states';

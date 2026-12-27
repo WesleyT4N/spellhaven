@@ -12,7 +12,7 @@ import { newsFor } from '../src/game/gossip';
 import { stateIn } from '../src/game/here';
 import { IDLE } from '../src/game/intent';
 import { KEEP, knownBy, knowing, recent, remember, timesDone, toldCount } from '../src/game/memory';
-import { propStage, setPropStage } from '../src/game/requests';
+import { propStage, setPropStage } from '../src/game/stages';
 import { loadSave, saveText } from '../src/game/save';
 import { lines } from '../src/game/script';
 import { newWorld, stepWorld, WORLD_VERSION, type World } from '../src/game/world';
