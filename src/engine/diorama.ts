@@ -22,17 +22,20 @@ import {
 } from 'three';
 import { must } from '../must';
 import { isRecord } from '../guards';
-import { StageCamera, type Cam } from './stageCamera';
+import { StageCamera, type Cam, type Part } from './stageCamera';
 import { StageGround } from './stageGround';
-import { COS, GlowList, QuadList, SIN, STRETCH, UNSTRETCH, type AtlasPoint, type Corner, type Drawn, type Four } from './stageLists';
+import { COS, GlowList, QuadList, SIN, StillList, STRETCH, UNSTRETCH, type AtlasPoint, type Corner, type Drawn, type Four } from './stageLists';
 import { noisePicture, own, pixels, shared, stageMaterials, type StageMaterials } from './stageMaterials';
 import { StageRise, type Hole, type Rise } from './stageRise';
+import { STANDING, thrown } from './stageSeen';
 import { CARD, LAMPS } from './stageShaders';
 import { ToonFx } from './toonFx';
 
 export { PITCH, eachCorner, type Four } from './stageLists';
 
 const STILL = [0, 0, 0, 0] as const;
+/** The ways of the lists of casters: as the sun throws them, and as the shadow lamp does. */
+const BY_SUN = 0, BY_LAMP = 1;
 
 /**
  * A light at a point of the map, reaching `radius` pixels. With `shadow` it may throw shadows (the nearest such light
@@ -103,7 +106,7 @@ export class Diorama {
   // this frame
   private cards: QuadList; private panels: QuadList; private shadows: QuadList; private casters: QuadList; private glows: GlowList; private groundB: QuadList; private frontB: QuadList;
   // the still scenery (see `record`): filled once and drawn every frame until it changes
-  private stillCards: QuadList; private stillPanels: QuadList; private stillShadows: QuadList; private stillCasters: QuadList;
+  private stillCards: StillList; private stillPanels: StillList; private stillShadows: StillList; private stillCasters: StillList;
   // where cards, model faces and shadows go now: this frame's lists, or the still scenery's while it is recorded
   private toCards: QuadList; private toPanels: QuadList; private toShadows: QuadList; private toCasters: QuadList;
   /** Who recorded the still scenery now held, and what it was of: the scene that drew it compares this to know whether it is still right. */
@@ -141,10 +144,10 @@ export class Diorama {
     this.frontB = new QuadList(1 << 6, [m.front]);
     this.rise = new StageRise([m.ground, m.idGround, m.front, m.hillShade]);
     this.glows = new GlowList(1 << 12, [m.glow, m.glowMirror]);
-    this.stillCards = new QuadList(1 << 14, [m.card, m.mirror], true);
-    this.stillPanels = new QuadList(1 << 18, [m.card, m.id, m.mirror], true);
-    this.stillShadows = new QuadList(1 << 12, [m.shadow], true);
-    this.stillCasters = new QuadList(1 << 18, [m.cast, m.lampCast], true);
+    this.stillCards = new StillList(1 << 14, [m.card, m.mirror]);
+    this.stillPanels = new StillList(1 << 18, [m.card, m.id, m.mirror]);
+    this.stillShadows = new StillList(1 << 12, [m.shadow]);
+    this.stillCasters = new StillList(1 << 18, [m.cast, m.lampCast], [BY_SUN, BY_LAMP]);
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
     this.post = new Mesh(new PlaneGeometry(2, 2), m.copy);
     this.post.frustumCulled = false; this.post.matrixAutoUpdate = false;
@@ -324,7 +327,7 @@ export class Diorama {
     try { draw(); } finally {
       this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
     }
-    c.dirty = p.dirty = s.dirty = k.dirty = true;
+    for (const list of [c, p, s, k]) list.recorded();
     this.scenery = owner;
   }
 
@@ -406,7 +409,8 @@ export class Diorama {
   private draw(b: Drawn, mesh = 0, camera: Camera = this.camera): void {
     if (!b.length) return;
     b.send();
-    this.r.render(must(b.meshes[mesh], 'the list\'s mesh'), camera);
+    const it = must(b.meshes[mesh], 'the list\'s mesh');
+    if (it.geometry.drawRange.count) this.r.render(it, camera);
   }
   /**
    * Draw lit lists (the still scenery's, then this frame's) in the scene's lights and shadows: they are the only
@@ -417,7 +421,8 @@ export class Diorama {
     for (const b of lists) {
       if (!b.length) continue;
       b.send();
-      must(b.meshes[mesh], 'the list\'s mesh').visible = any = true;
+      const it = must(b.meshes[mesh], 'the list\'s mesh');
+      if (it.geometry.drawRange.count) it.visible = any = true;
     }
     if (any) this.r.render(this.world, this.camera);
     for (const b of lists) { const it = b.meshes[mesh]; if (it) it.visible = false; }
@@ -485,6 +490,17 @@ export class Diorama {
     u.uPlainLight.value.set(sc.r + su.r * 0.7, sc.g + su.g * 0.7, sc.b + su.b * 0.7);
   }
 
+  /** Of the still scenery, draw only what may show, or throw a shadow that may, in the part of the map this frame can show. */
+  private showStill(seen: Part, look: DioramaLook): void {
+    this.stillPanels.show(seen, STANDING); this.stillCards.show(seen, STANDING); this.stillShadows.show(seen, STILL);
+    this.stillCasters.show(seen, thrown(look.lean, look.reach), BY_SUN);
+    // the shadow lamp lights nothing past its reach (1 over its place's w), and what throws a shadow in it stands between the two
+    const l = this.u.uLampAt.value[0];
+    if (!l?.w) return;
+    const far = 1 / l.w;
+    this.stillCasters.show({ x0: l.x - far, y0: l.y - far, x1: l.x + far, y1: l.y + far }, STILL, BY_LAMP);
+  }
+
   /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */
   end(look: DioramaLook, overRect: { x: number; y: number; w: number; h: number }, time: number, frontLift: number, focus: { x: number; y: number }): void {
     const r = this.r, canvas = r.domElement, eye = this.eye, cam = eye.cam, u = this.u;
@@ -515,11 +531,12 @@ export class Diorama {
     const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, level = this.groundB, ground: Drawn = hills.length ? hills : level;
     level.length = 0;
     const lay = (ax: number, ay: number, bx: number, by: number): void => level.quad(ax, ay, 0, bx, ay, 0, ax, by, 0, bx, by, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    const hole = this.hole;
-    if (hills.length) { hills.show(eye.seen(hills.max)); hills.sun(look.lean, look.reach); }
+    const hole = this.hole, seen = eye.seen(hills.max);
+    if (hills.length) { hills.show(seen); hills.sun(look.lean, look.reach); }
     else if (!hole) lay(gx0, gy0, gx1, gy1);
     else { lay(gx0, gy0, gx1, hole.y0); lay(gx0, hole.y0, hole.x0, hole.y1); lay(hole.x1, hole.y0, gx1, hole.y1); lay(gx0, hole.y1, gx1, gy1); }
     level.sync();
+    this.showStill(seen, look);
     // high ground is drawn further up the screen than its place in this picture, so the picture shows what is below the screen too
     const k = eye.under(hills.max), below = eye.below;
     u.uBelow.value = k; eye.lookBelow(k);
@@ -547,7 +564,7 @@ export class Diorama {
     g.uRes.value.set(T.scene.width, T.scene.height);
     g.uVoid.value = look.void ? 1 : 0;
     this.drawLit([ground]);
-    this.land.drawGrass(r, this.camera, overRect.y, overRect.y + overRect.h);
+    this.land.drawGrass(r, this.camera, seen, STANDING);
     // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
     // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
     this.drawLit([this.stillPanels, this.panels]);
@@ -583,6 +600,7 @@ export class Diorama {
     // the spell effects, solid and inked, in among everything by their depth. After the soft copies, so their flat
     // colours stay crisp: bright as fire is, it does not bloom (the lights it gives do the glowing)
     r.setRenderTarget(T.scene);
+    this.toon.tallGrass.within(seen, STANDING);
     this.toon.draw(r, this.camera, T.scene.width, T.scene.height, T.scene.height / cam.viewH, eye.far, look.ambient);
 
     // 5. put it together on the screen

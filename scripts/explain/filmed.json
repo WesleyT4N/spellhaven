@@ -50,7 +50,7 @@
     "growing-town.md": "6cd5353925a5"
   },
   "scenes-input": {
-    "scenes.md": "73e370311f44",
+    "scenes.md": "edc597fcbc17",
     "input.md": "9233e1a35a5d",
     "settings.md": "89ed956b62e8"
   },
@@ -75,23 +75,23 @@
   },
   "assets": {
     "assets.md": "5b833c25f66d",
-    "hd-stage.md": "03e3f61f9460",
+    "hd-stage.md": "3316463421c1",
     "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
     "sound.md": "155a936a0bd2",
     "asset-lab.md": "79d938c9e0cd"
   },
   "overview": {
-    "../ARCHITECTURE.md": "d50317206bd4"
+    "../ARCHITECTURE.md": "8637835dd856"
   },
   "the-script": {
     "script.md": "e34a0b7b22e7"
   },
   "build-testing": {
     "build.md": "cb987fa5d833",
-    "testing.md": "0a6f8362530e",
+    "testing.md": "d80d58735bc2",
     "releases.md": "de8cf10cd77c",
-    "verification-tools.md": "2239d03c2948"
+    "verification-tools.md": "7de90a18ef6a"
   },
   "stand-ins": {
     "not-here-yet.md": "85f5bca647f0"

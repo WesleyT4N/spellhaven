@@ -2,9 +2,11 @@
 // out from the picture of the ground on the graphics card, the grass planted on its lawns (meadow.ts), and where its
 // water is. It is made once for each ground, not each frame.
 import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter, WebGLRenderTarget, type Camera, type WebGLRenderer } from 'three';
-import { between, plant, TUFT_BYTES, TUFT_FLOATS, type Lie, type Planted } from './meadow';
-import { CORNERS, STRETCH } from './stageLists';
+import { plant, TUFT_BYTES, TUFT_FLOATS, TUFT_H, TUFT_W, type Lie } from './meadow';
+import type { Part } from './stageCamera';
+import { STRETCH } from './stageLists';
 import type { SharedUniforms, StageMaterials } from './stageMaterials';
+import { PLACE, SeenQuads, type Spread } from './stageSeen';
 
 export class StageGround {
   /** The picture of the ground, if it came as a canvas (a loaded image has no relief and no grass). */
@@ -13,7 +15,9 @@ export class StageGround {
   private relief: WebGLRenderTarget | null = null; private banks: WebGLRenderTarget | null = null;
   /** Goes up with every new picture or water, and the one the relief was worked out for. */
   private version = 0; private workedOut = -1;
-  private planted: Planted | null = null; private lawn: Mesh | null = null; private grown = false;
+  private grown = false;
+  /** The grass, where each tuft of it stands, and which of them are drawn. */
+  private lawn: { mesh: Mesh; count: number; places: Float32Array; seen: SeenQuads } | null = null;
 
   /** `post` is the stage's mesh that fills a picture, and `flat` the camera it is drawn with. */
   constructor(private readonly u: SharedUniforms, private readonly m: StageMaterials, private readonly post: Mesh, private readonly flat: Camera) {}
@@ -61,26 +65,29 @@ export class StageGround {
     if (!this.grown) {
       this.grown = true;
       const px = room ? undefined : pic.getContext('2d')?.getImageData(0, 0, pic.width, pic.height).data;
-      const p = this.planted = px ? plant(px, pic.width, pic.height, lie) : null;
-      this.lawn?.geometry.dispose(); this.lawn = null;
+      const p = px ? plant(px, pic.width, pic.height, lie) : null;
+      this.lawn?.mesh.geometry.dispose(); this.lawn = null;
       if (p?.count) {
-        const geo = new BufferGeometry(), places = new InterleavedBuffer(p.places, TUFT_FLOATS), index = new Uint32Array(p.count * 6);
-        for (let i = 0; i < p.count; i++) CORNERS.forEach((c, k) => { index[i * 6 + k] = i * 4 + c; });
+        const geo = new BufferGeometry(), places = new InterleavedBuffer(p.places, TUFT_FLOATS);
         geo.setAttribute('position', new InterleavedBufferAttribute(places, 3, 0));
         geo.setAttribute('aFrom', new InterleavedBufferAttribute(places, 2, 3));
         geo.setAttribute('aTuft', new BufferAttribute(p.tufts, TUFT_BYTES));
-        geo.setIndex(new BufferAttribute(index, 1));
-        const lawn = this.lawn = new Mesh(geo, this.m.meadow);
-        lawn.frustumCulled = false; lawn.matrixAutoUpdate = false; lawn.matrix.copy(STRETCH); lawn.matrixWorldNeedsUpdate = true;
+        const mesh = new Mesh(geo, this.m.meadow), stand = new Float32Array(p.count * PLACE);
+        mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.matrix.copy(STRETCH); mesh.matrixWorldNeedsUpdate = true;
+        for (let i = 0; i < p.count; i++) {
+          const at = i * 4 * TUFT_FLOATS, x = p.places[at] ?? 0, y = p.places[at + 1] ?? 0;
+          stand.set([x - TUFT_W / 2, y, x + TUFT_W / 2, y, Math.abs(p.places[at + 2] ?? 0) + TUFT_H], i * PLACE);
+        }
+        this.lawn = { mesh, count: p.count, places: stand, seen: new SeenQuads(geo, p.count) };
       }
     }
   }
 
-  /** Draw the grass whose rows are between these two lines of the map, into the target already set. */
-  drawGrass(r: WebGLRenderer, camera: Camera, from: number, to: number): void {
-    if (!this.lawn || !this.planted || !this.u.uTufts.value) return;
-    const m = between(this.planted, from, to);
-    this.lawn.geometry.setDrawRange(m.from * 6, m.count * 6);
-    if (m.count) r.render(this.lawn, camera);
+  /** Draw the grass this part of the map may show, into the target already set. */
+  drawGrass(r: WebGLRenderer, camera: Camera, p: Part, spread: Spread): void {
+    const l = this.lawn;
+    if (!l || !this.u.uTufts.value) return;
+    l.seen.show(l.places, l.count, p, spread);
+    if (l.mesh.geometry.drawRange.count) r.render(l.mesh, camera);
   }
 }
