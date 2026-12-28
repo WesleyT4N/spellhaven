@@ -1,10 +1,9 @@
 // The meadow (src/engine/meadow.ts): grass is read off the picture of the ground, so a tuft only ever stands where
-// its foot is painted as grass, planting the same ground twice gives the same meadow, and the rows picked for a view
-// hold every tuft that stands in it.
+// its foot is painted as grass, and planting the same ground twice gives the same meadow.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
-import { between, grassAt, plant, TUFT_BYTES, TUFT_FLOATS, TUFT_H, TUFT_KINDS, TUFT_W } from '../src/engine/meadow';
+import { grassAt, plant, TUFT_BYTES, TUFT_FLOATS, TUFT_H, TUFT_KINDS, TUFT_W } from '../src/engine/meadow';
 import * as shaders from '../src/engine/stageShaders';
 import { must } from '../src/must';
 
@@ -52,14 +51,6 @@ assert.ok(tufts(lawn).every(t => t.h === 0));
 const bank = tufts(plant(ground(256, 256, () => LAWN), 256, 256, { at: (x, y) => x + 2 * y, steep: (_x, y) => y >= 96 && y < 112 }));
 assert.ok(bank.length > 900 && bank.every(t => t.h === t.x + 2 * t.y && !(t.y >= 96 && t.y < 112)));
 
-// the rows picked for a view hold every tuft standing in it, wherever the view is
-const all = tufts(lawn);
-fc.assert(fc.property(fc.integer({ min: -400, max: 700 }), fc.integer({ min: 1, max: 500 }), (y0, h) => {
-  const { from, count } = between(lawn, y0, y0 + h);
-  assert.ok(from >= 0 && from + count <= lawn.count);
-  all.forEach((t, i) => { if (t.y >= y0 && t.y <= y0 + h) assert.ok(i >= from && i < from + count, `the tuft at ${t.y} is missing from ${y0} to ${y0 + h}`); });
-}));
-
 // the picture of the tufts is the size the planting counts on (a PNG's size is in its header)
 const png = readFileSync(new URL('../assets/stage/tufts.png', import.meta.url));
 assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [TUFT_W * TUFT_KINDS, TUFT_H]);
@@ -72,5 +63,5 @@ for (const [name, glsl] of placing) assert.doesNotMatch(String(glsl), /sampler|t
 
 // and nothing on the stage reads or makes a shadow map: that chip's driver loses the graphics, or the whole app, over them
 for (const [name, glsl] of Object.entries(shaders)) assert.doesNotMatch(String(glsl), /shadowmap|ShadowCoord|getShadow|getPointShadow/i, `${name} reads a shadow map`);
-for (const name of ['diorama', 'stageLists', 'stageMaterials', 'stageGround']) assert.doesNotMatch(readFileSync(new URL(`../src/engine/${name}.ts`, import.meta.url), 'utf8'), /shadowMap|castShadow/, `${name}.ts makes a shadow map`);
+for (const name of ['diorama', 'stageLists', 'stageSeen', 'stageCamera', 'stageMaterials', 'stageGround']) assert.doesNotMatch(readFileSync(new URL(`../src/engine/${name}.ts`, import.meta.url), 'utf8'), /shadowMap|castShadow/, `${name}.ts makes a shadow map`);
 console.log('meadow ok');

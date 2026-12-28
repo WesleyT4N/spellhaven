@@ -4,9 +4,13 @@
 //
 // The tufts are written only when the meadow changes (`clear`, `plant`, `done`), and the graphics card keeps them. What moves is worked
 // out there from a few numbers a frame: the wind, a breeze that lays it over, and one pair of feet that part it.
+import type { Part } from './stageCamera';
+import type { Spread } from './stageSeen';
 import { DoubleSide, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, type Group, type IUniform } from 'three';
 
 const MOST = 4096, BLADES = 6;
+/** How far from the middle of its tuft a blade reaches at most, leaning over in a breeze. */
+const BLADE = 32;
 
 const VERT = `precision highp float;
 uniform float uTime; uniform vec2 uFeet; uniform vec3 uBreeze; uniform float uInkPass;
@@ -61,6 +65,9 @@ export class TallGrass {
   private readonly moving = { uTime: { value: 0 }, uFeet: { value: new Vector2(-999, -999) }, uBreeze: { value: [0, 0, 0] } };
   private readonly meshes: Mesh[];
 
+  /** The part of the map it grows in, and how high it reaches. */
+  private x0 = 0; private y0 = 0; private x1 = 0; private y1 = 0; private top = 0;
+
   /** `shared` holds the toon particles' own uniforms for the ink colour and the light in the open, and `lieOf` says how high the ground stands at a point of the map. */
   constructor(root: Group, shared: { uAmb: IUniform; uInk: IUniform }, private readonly lieOf: (x: number, y: number) => number) {
     const pos: number[] = [], blade: number[] = [], index: number[] = [];
@@ -87,7 +94,7 @@ export class TallGrass {
   }
 
   /** Take every tuft away, to plant them afresh; `done` sends them to the graphics card. */
-  clear(): void { this.n = 0; }
+  clear(): void { this.n = 0; this.x0 = this.y0 = Infinity; this.x1 = this.y1 = -Infinity; this.top = 0; }
   /**
    * Stand one tuft at (x, y), `tall` pixels high. `burnt` is how far it has burned: 0 fresh, up to 1 black, 2 cold char
    * with no glow left, -1 new green growth. `own` is a number of its own from 0 to 1. Past `MOST` they are left out.
@@ -96,7 +103,9 @@ export class TallGrass {
     if (this.n >= MOST) return;
     const i = this.n++ * 4;
     this.tufts[i] = x; this.tufts[i + 1] = y; this.tufts[i + 2] = tall; this.tufts[i + 3] = burnt;
-    this.owns[i / 2] = own; this.owns[i / 2 + 1] = this.lieOf(x, y);
+    const lie = this.lieOf(x, y);
+    this.owns[i / 2] = own; this.owns[i / 2 + 1] = lie;
+    this.x0 = Math.min(this.x0, x); this.x1 = Math.max(this.x1, x); this.y0 = Math.min(this.y0, y); this.y1 = Math.max(this.y1, y); this.top = Math.max(this.top, lie + tall);
   }
   done(): void {
     this.g.instanceCount = this.n;
@@ -109,6 +118,12 @@ export class TallGrass {
     this.moving.uTime.value = time;
     this.moving.uFeet.value.set(feet.x, feet.y);
     this.moving.uBreeze.value = [breeze.x, breeze.y, breeze.k];
+  }
+
+  /** This frame can show no more than `p` of the map: leave the meadow out if none of it can come into that. */
+  within(p: Part, [w, n, e, s]: Spread): void {
+    const h = this.top;
+    if (this.x1 + BLADE + e * h < p.x0 || this.x0 - BLADE - w * h > p.x1 || this.y1 + BLADE + s * h < p.y0 || this.y0 - BLADE - n * h > p.y1) this.shown = false;
   }
 
   /** Just before the toon scene is drawn. */

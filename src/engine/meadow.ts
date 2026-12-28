@@ -13,14 +13,12 @@ export const TUFT_KINDS = 8, TUFT_W = 16, TUFT_H = 14;
 const BEYOND = 224;
 /** One tuft at most grows in each patch of the map this big, somewhere in it. */
 const STEP_X = 7, STEP_Y = 6;
-/** Rows of the map planted together: what is drawn is the rows the view can see. */
-const ROW = 32;
+/** The patches are laid out afresh in each band of the map this deep. */
+const BAND = 32;
 
 export interface Planted {
   places: Float32Array; tufts: Uint8Array;
   count: number;
-  /** For each row of the map from `top` on, how many tufts stand in the rows before it. */
-  rows: number[]; top: number;
 }
 
 function hash(x: number, y: number, n: number): number {
@@ -51,10 +49,9 @@ export function plant(px: Uint8ClampedArray, w: number, h: number, lie?: Lie): P
   const wrap = (v: number, max: number): number => (v < 0 ? ((v % 32) + 32) % 32 : v >= max ? max - 32 + (v % 32) : v);
   const kind = (x: number, y: number): 0 | 1 | 2 => grassAt(px, (wrap(y, h) * w + wrap(x, w)) * 4);
   const x0 = -BEYOND, x1 = w + BEYOND, y0 = -BEYOND, y1 = h + BEYOND;
-  const found: number[] = [], rows: number[] = [];
-  for (let ry = y0; ry < y1; ry += ROW) {
-    rows.push(found.length / 6);
-    for (let gy = ry; gy < ry + ROW && gy < y1; gy += STEP_Y) for (let gx = x0; gx < x1; gx += STEP_X) {
+  const found: number[] = [];
+  for (let ry = y0; ry < y1; ry += BAND) {
+    for (let gy = ry; gy < ry + BAND && gy < y1; gy += STEP_Y) for (let gx = x0; gx < x1; gx += STEP_X) {
       const x = gx + Math.floor(hash(gx, gy, 1) * STEP_X), y = gy + Math.floor(hash(gx, gy, 2) * STEP_Y);
       const k = kind(x, y);
       // the whole foot of the tuft on grass, and none on a flower's or a stone's own pixels
@@ -72,20 +69,11 @@ export function plant(px: Uint8ClampedArray, w: number, h: number, lie?: Lie): P
     }
   }
   const count = found.length / 6, places = new Float32Array(count * 4 * TUFT_FLOATS), tufts = new Uint8Array(count * 4 * TUFT_BYTES);
-  rows.push(count);
   for (let i = 0; i < count; i++) for (let c = 0; c < 4; c++) {
     const n = i * 6, p = (i * 4 + c) * TUFT_FLOATS, b = (i * 4 + c) * TUFT_BYTES;
     const x = found[n] ?? 0, y = found[n + 1] ?? 0;
     places[p] = x; places[p + 1] = y; places[p + 2] = lie ? lie.at(x, y) : 0; places[p + 3] = found[n + 2] ?? 0; places[p + 4] = found[n + 3] ?? 0;
     tufts[b] = c % 2; tufts[b + 1] = c < 2 ? 1 : 0; tufts[b + 2] = found[n + 4] ?? 0; tufts[b + 3] = Math.round((found[n + 5] ?? 0) * 16);
   }
-  return { places, tufts, count, rows, top: y0 };
-}
-
-/** The tufts standing between two lines across the map: the first, and how many. */
-export function between(m: Planted, y0: number, y1: number): { from: number; count: number } {
-  const last = m.rows.length - 1, row = (y: number): number => Math.max(0, Math.min(last, Math.floor((y - m.top) / ROW)));
-  // a patch that starts in one row may hold its tuft a little way into the next
-  const from = m.rows[row(y0 - STEP_Y)] ?? 0, to = m.rows[Math.min(last, row(y1) + 1)] ?? m.count;
-  return { from, count: Math.max(0, to - from) };
+  return { places, tufts, count };
 }

@@ -8,7 +8,9 @@
 // The mesh is of the whole area, and four pictures a frame are drawn with it, but the view shows a third of it or less. So
 // each frame says which part it can show (`show`), and only the squares there are drawn and shaded.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type ShaderMaterial } from 'three';
+import type { Part } from './stageCamera';
 import { STRETCH, type Drawn } from './stageLists';
+import { ReadyPart } from './stageSeen';
 
 /** An area's ground as the stage is told of it: its size and the size of the mesh's squares (map pixels), and how high it stands at a point. */
 export interface Rise { w: number; h: number; step: number; at: (x: number, y: number) => number }
@@ -25,8 +27,6 @@ const NEAR = 6, LEDGE = 22;
 const SUN_FAR = 220, SUN_STEPS = 22;
 /** Ground this much higher than the sun's light on its way to a corner keeps all of it off (map pixels). */
 const DARK = 7;
-/** How much more than was asked for is made ready to draw on every side (map pixels), so a walk has it made anew only now and then. */
-const SPARE = 32;
 
 /** The place in a sorted list of the last number no higher than `v` (the first when all are). */
 function before(list: readonly number[], v: number): number {
@@ -48,7 +48,7 @@ export class StageRise implements Drawn {
   private whole = new Uint32Array(0); private shown = new BufferAttribute(new Uint32Array(0), 1);
   /** The lines of the mesh the squares drawn now lie between, as places in `xs` and `ys`, and the part of the map they were made ready for. */
   private i0 = 0; private i1 = 0; private j0 = 0; private j1 = 0;
-  private x0 = 0; private x1 = -1; private y0 = 0; private y1 = -1;
+  private readonly ready = new ReadyPart();
   /** How much of the sun each corner has lost, for which sun it was worked out (by its number), and the sun and the squares that were last seen to. */
   private shaded = new BufferAttribute(new Uint8Array(4), 4, true); private shadedFor = new Uint32Array(0);
   private sunFor = ''; private sunLean = 0; private sunReach = 0; private suns = 0; private moved = false;
@@ -71,7 +71,7 @@ export class StageRise implements Drawn {
 
   /** Lay another area's ground, or none when it is flat. */
   lay(rise: Rise | null, hole: Hole | null): void {
-    this.rise = rise; this.length = this.max = 0; this.sunFor = ''; this.x1 = this.y1 = -1; this.x0 = this.y0 = 0;
+    this.rise = rise; this.length = this.max = 0; this.sunFor = ''; this.ready.none();
     if (!rise) return;
     const lines = (size: number, front: number, a?: number, b?: number): number[] => {
       const v = [-BEYOND, size + front];
@@ -119,15 +119,14 @@ export class StageRise implements Drawn {
   }
 
   /**
-   * This frame can show no more of the map than what lies from (x0, y0) to (x1, y1): draw the squares there. What was made
-   * ready before is kept while it will do: it holds all of that, and not far more.
+   * This frame can show no more of the map than this part of it: draw the squares there. What was made ready before is
+   * kept while it will do.
    */
-  show(x0: number, y0: number, x1: number, y1: number): void {
-    if (!this.length || (x0 >= this.x0 && x1 <= this.x1 && y0 >= this.y0 && y1 <= this.y1 && this.x1 - this.x0 <= x1 - x0 + 4 * SPARE && this.y1 - this.y0 <= y1 - y0 + 4 * SPARE)) return;
-    this.x0 = x0 - SPARE; this.x1 = x1 + SPARE; this.y0 = y0 - SPARE; this.y1 = y1 + SPARE;
-    const { xs, ys, whole } = this, across = xs.length - 1;
-    const i0 = this.i0 = Math.min(across - 1, before(xs, this.x0)), i1 = this.i1 = Math.min(across, before(xs, this.x1) + 1);
-    const j0 = this.j0 = Math.min(ys.length - 2, before(ys, this.y0)), j1 = this.j1 = Math.min(ys.length - 1, before(ys, this.y1) + 1);
+  show(p: Part): void {
+    if (!this.length || !this.ready.moved(p)) return;
+    const { xs, ys, whole, ready } = this, across = xs.length - 1;
+    const i0 = this.i0 = Math.min(across - 1, before(xs, ready.x0)), i1 = this.i1 = Math.min(across, before(xs, ready.x1) + 1);
+    const j0 = this.j0 = Math.min(ys.length - 2, before(ys, ready.y0)), j1 = this.j1 = Math.min(ys.length - 1, before(ys, ready.y1) + 1);
     const { shown } = this, out = shown.array;
     let n = 0;
     for (let j = j0; j < j1; j++) for (let k = (j * across + i0) * 6, end = (j * across + i1) * 6; k < end; k++) out[n++] = whole[k] ?? 0;

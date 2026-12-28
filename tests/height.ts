@@ -193,12 +193,12 @@ for (const a of [hill, town]) {
     return { place: k => [at.getX(k), at.getY(k)], drawn: Array.from({ length: g.drawRange.count }, (_, n) => index.getX(n)), shade: k => dark.getX(k) };
   };
   const part = mesh(), all = mesh();
-  all.show(-Infinity, -Infinity, Infinity, Infinity);
+  all.show({ x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity });
   assert.equal(all.length, read(all).drawn.length, 'asked for everything, it draws everything');
   // the sun stands still while he walks, moves while he stands, and a cutscene in between sees the whole map
   for (const [n, [x, y, lean]] of ([[0, 0, 0.6], [8, 0, 0.6], [300, 200, 0.6], [300, 200, -0.9], [wide - 640, deep - 384, -0.9], [-60, 150, -0.9], [-60, 150, 1.4]] as const).entries()) {
-    if (n === 4) part.show(-Infinity, -Infinity, Infinity, Infinity);
-    part.show(x, y, x + 640, y + 480);
+    if (n === 4) part.show({ x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity });
+    part.show({ x0: x, y0: y, x1: x + 640, y1: y + 480 });
     part.sun(lean, 1.5); all.sun(lean, 1.5);
     const got = read(part), whole = read(all), drawn = new Set<string>();
     for (let k = 0; k < got.drawn.length; k += 3) drawn.add(got.drawn.slice(k, k + 3).join());
