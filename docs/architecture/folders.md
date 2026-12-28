@@ -140,6 +140,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/ink.ts` | The outline itself, on plain pixels, pure, and `stripOutline`, which takes a drawn outline off |
 | `src/engine/gfx.ts` | Screen size, sprite, sheet-cell and 9-slice drawing |
 | `src/engine/diorama.ts` | `Diorama`, the HD stage's renderer, built on Three.js, see [The HD stage](hd-stage.md) |
+| `src/engine/stageCamera.ts` | `StageCamera`: where the stage's camera stands, where a point of the map lands on the screen and back, and which part of the map a frame can show |
 | `src/engine/stageLists.ts` | The stage's space (the camera's angle, the stretch) and the lists of corners sent to the graphics card each frame: `Batch`, `QuadList`, `GlowList` |
 | `src/engine/stageMaterials.ts` | A material for each of the stage's passes, the uniforms they share, and the noise picture |
 | `src/engine/stageGround.ts` | `StageGround`: the picture of the ground, where its water is, and the grass planted on it |

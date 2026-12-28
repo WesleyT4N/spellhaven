@@ -8,6 +8,7 @@
 // The mesh is of the whole area, and four pictures a frame are drawn with it, but the view shows a third of it or less. So
 // each frame says which part it can show (`show`), and only the squares there are drawn and shaded.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type ShaderMaterial } from 'three';
+import type { Part } from './stageCamera';
 import { STRETCH, type Drawn } from './stageLists';
 
 /** An area's ground as the stage is told of it: its size and the size of the mesh's squares (map pixels), and how high it stands at a point. */
@@ -119,10 +120,10 @@ export class StageRise implements Drawn {
   }
 
   /**
-   * This frame can show no more of the map than what lies from (x0, y0) to (x1, y1): draw the squares there. What was made
+   * This frame can show no more of the map than this part of it: draw the squares there. What was made
    * ready before is kept while it will do: it holds all of that, and not far more.
    */
-  show(x0: number, y0: number, x1: number, y1: number): void {
+  show({ x0, y0, x1, y1 }: Part): void {
     if (!this.length || (x0 >= this.x0 && x1 <= this.x1 && y0 >= this.y0 && y1 <= this.y1 && this.x1 - this.x0 <= x1 - x0 + 4 * SPARE && this.y1 - this.y0 <= y1 - y0 + 4 * SPARE)) return;
     this.x0 = x0 - SPARE; this.x1 = x1 + SPARE; this.y0 = y0 - SPARE; this.y1 = y1 + SPARE;
     const { xs, ys, whole } = this, across = xs.length - 1;
