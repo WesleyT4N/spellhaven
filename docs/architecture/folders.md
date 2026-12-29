@@ -95,7 +95,10 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/scenes/iris.ts` | The circle that closes on the mage as he walks out of an area and opens on him in the next: `irisRadius`, `irisFull`, `drawIris`, `IRIS_OPEN_STEPS` |
 | `src/scenes/easing.ts` | The curves that what moves on the screen by steps goes by: `share`, how far through it is, and `ease` and `easeOut`, how far along that puts it |
 | `src/scenes/shots.ts` | The cutscenes' camera: `Rig`, which eases it from one shot to the next, and the shots of each cutscene, line by line |
-| `src/scenes/hdView.ts` | `HdView`, the go-between that puts the world on the HD stage: the atlases, the three effect sheets, models, lights and the look for the hour; `hdFor`, `nightOf` |
+| `src/scenes/hdView.ts` | `HdView`, the go-between that puts the world on the HD stage: cards, models, lights and the look for the hour; `hdFor`, `nightOf` |
+| `src/scenes/hdAtlas.ts` | The two atlases the stage's cards and models wear: `SpriteAtlas`, each sprite file once, and `CardAtlas`, what is drawn by hand; `Shelves`, where the next picture goes on either |
+| `src/scenes/hdEffects.ts` | `EffectSheets`, the three sheets of effects on one canvas: the part of the map they cover, what is wiped and what is sent |
+| `src/scenes/hdWatch.ts` | `Watched`, the canvas context the scene draws the sheets and cards with: it passes every call on and notes where it lands and how it was drawn |
 | `src/scenes/hdSheets.ts` | What keeps the effect sheets from being sent more than they must: `Patches`, the few rectangles of a sheet drawn on, and `Print`, a fingerprint of how it was drawn, which takes a kept canvas too if it says when it is painted on (`repainted`) |
 | `src/scenes/hdModels.ts` | The HD stage's models as the game reads them from their files: `modelFor`, which picks a prop's shape by its id, `modelOf` and `hingeOf` |
 | `src/scenes/shapes.ts` | The shape each prop sprite takes on the HD stage, read from `assets/props/shapes.json` |
@@ -149,7 +152,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/stageShaders.ts` | The HD stage's shaders |
 | `src/engine/meadow.ts` | Where the lawns' grass stands, read off the picture of the ground, pure |
 | `src/engine/toonFx.ts` | `ToonFx`, the toon effects' particles as small inked 3D shapes on the stage, see [Spell effects](spells.md#spell-effects) |
-| `src/engine/tallGrass.ts` | `TallGrass`, tall grass on the stage as instanced blades: swaying, parted by feet, laid over by a breeze, burned from the tip down |
+| `src/engine/tallGrass.ts` | `TallGrass`, tall grass on the stage as instanced blades: swaying, parted by feet, laid over by a breeze, burned from the tip down; only the tufts in view are sent |
 | `src/engine/keyboardRoom.ts` | The size the game keeps while a phone's own keyboard is open, and how much of the screen is in sight then, see [Loop and screen](loop.md) |
 | `src/engine/input.ts` | Keys, the touch stick, taps, and the text field a naming screen types into |
 | `src/engine/audio.ts` | Sound, music and ambience playback |
