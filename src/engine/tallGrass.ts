@@ -2,15 +2,18 @@
 // draws (the ink behind the blades, then the blades). It is drawn with the toon particles (toonFx.ts), by the same
 // depth as everything else, so whoever wades into it is hidden to the knee.
 //
-// The tufts are written only when the meadow changes (`clear`, `plant`, `done`), and the graphics card keeps them. What moves is worked
-// out there from a few numbers a frame: the wind, a breeze that lays it over, and one pair of feet that part it.
+// The tufts are kept here and planted afresh only when the meadow changes (`clear`, `plant`, `done`). The graphics card has
+// those the view can show (`within`), and is given others only now and then as he walks. What moves is worked out there from
+// a few numbers a frame: the wind, a breeze that lays it over, and one pair of feet that part it.
 import type { Part } from './stageCamera';
-import type { Spread } from './stageSeen';
+import { ReadyPart, type Spread } from './stageSeen';
 import { DoubleSide, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, type Group, type IUniform } from 'three';
 
 const MOST = 4096, BLADES = 6;
 /** How far from the middle of its tuft a blade reaches at most, leaning over in a breeze. */
 const BLADE = 32;
+/** Numbers kept for each tuft: its place (x, y), how tall it is, how far burnt, a number of its own, and how high the ground under it stands. */
+const TUFT = 6;
 
 const VERT = `precision highp float;
 uniform float uTime; uniform vec2 uFeet; uniform vec3 uBreeze; uniform float uInkPass;
@@ -58,15 +61,15 @@ void main(){
 export class TallGrass {
   /** Is the meadow of this frame's area on the stage? Off again at the start of every frame. */
   shown = false;
-  private n = 0;
+  /** Every tuft of the meadow, and how many there are. */
+  private readonly all = new Float32Array(MOST * TUFT); private n = 0;
+  /** The part of the map the graphics card has the tufts of. */
+  private readonly near = new ReadyPart();
   private readonly g = new InstancedBufferGeometry();
   private readonly tufts = new Float32Array(MOST * 4); private readonly owns = new Float32Array(MOST * 2);
   private readonly tuftAttr = new InstancedBufferAttribute(this.tufts, 4); private readonly ownAttr = new InstancedBufferAttribute(this.owns, 2);
   private readonly moving = { uTime: { value: 0 }, uFeet: { value: new Vector2(-999, -999) }, uBreeze: { value: [0, 0, 0] } };
   private readonly meshes: Mesh[];
-
-  /** The part of the map it grows in, and how high it reaches. */
-  private x0 = 0; private y0 = 0; private x1 = 0; private y1 = 0; private top = 0;
 
   /** `shared` holds the toon particles' own uniforms for the ink colour and the light in the open, and `lieOf` says how high the ground stands at a point of the map. */
   constructor(root: Group, shared: { uAmb: IUniform; uInk: IUniform }, private readonly lieOf: (x: number, y: number) => number) {
@@ -93,37 +96,45 @@ export class TallGrass {
     });
   }
 
-  /** Take every tuft away, to plant them afresh; `done` sends them to the graphics card. */
-  clear(): void { this.n = 0; this.x0 = this.y0 = Infinity; this.x1 = this.y1 = -Infinity; this.top = 0; }
+  /** Take every tuft away, to plant them afresh. */
+  clear(): void { this.n = 0; }
   /**
    * Stand one tuft at (x, y), `tall` pixels high. `burnt` is how far it has burned: 0 fresh, up to 1 black, 2 cold char
    * with no glow left, -1 new green growth. `own` is a number of its own from 0 to 1. Past `MOST` they are left out.
    */
   plant(x: number, y: number, tall: number, burnt: number, own: number): void {
     if (this.n >= MOST) return;
-    const i = this.n++ * 4;
-    this.tufts[i] = x; this.tufts[i + 1] = y; this.tufts[i + 2] = tall; this.tufts[i + 3] = burnt;
-    const lie = this.lieOf(x, y);
-    this.owns[i / 2] = own; this.owns[i / 2 + 1] = lie;
-    this.x0 = Math.min(this.x0, x); this.x1 = Math.max(this.x1, x); this.y0 = Math.min(this.y0, y); this.y1 = Math.max(this.y1, y); this.top = Math.max(this.top, lie + tall);
+    const a = this.all; let i = this.n++ * TUFT;
+    a[i++] = x; a[i++] = y; a[i++] = tall; a[i++] = burnt; a[i++] = own; a[i] = this.lieOf(x, y);
   }
-  done(): void {
-    this.g.instanceCount = this.n;
-    for (const a of [this.tuftAttr, this.ownAttr]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * a.itemSize); a.needsUpdate = true; }
-  }
+  /** Every tuft is planted. */
+  done(): void { this.near.none(); }
 
   /** Show it this frame: the time in seconds, the feet that part it, and the breeze (a unit vector and how strong, 0 to 1). */
   show(time: number, feet: { x: number; y: number }, breeze: { x: number; y: number; k: number }): void {
-    this.shown = this.g.instanceCount > 0;
+    this.shown = this.n > 0;
     this.moving.uTime.value = time;
     this.moving.uFeet.value.set(feet.x, feet.y);
     this.moving.uBreeze.value = [breeze.x, breeze.y, breeze.k];
   }
 
-  /** This frame can show no more than `p` of the map: leave the meadow out if none of it can come into that. */
+  /** This frame can show no more than `p` of the map: draw the tufts that can come into that, in the order they were planted. */
   within(p: Part, [w, n, e, s]: Spread): void {
-    const h = this.top;
-    if (this.x1 + BLADE + e * h < p.x0 || this.x0 - BLADE - w * h > p.x1 || this.y1 + BLADE + s * h < p.y0 || this.y0 - BLADE - n * h > p.y1) this.shown = false;
+    if (!this.shown) return;
+    const { near, all, tufts, owns } = this;
+    if (near.moved(p)) {
+      let k = 0;
+      for (let i = 0; i < this.n * TUFT; i += TUFT) {
+        const x = all[i] ?? 0, y = all[i + 1] ?? 0, tall = all[i + 2] ?? 0, lie = all[i + 5] ?? 0, h = lie + tall;
+        if (x + BLADE + e * h < near.x0 || x - BLADE - w * h > near.x1 || y + BLADE + s * h < near.y0 || y - BLADE - n * h > near.y1) continue;
+        tufts[k * 4] = x; tufts[k * 4 + 1] = y; tufts[k * 4 + 2] = tall; tufts[k * 4 + 3] = all[i + 3] ?? 0;
+        owns[k * 2] = all[i + 4] ?? 0; owns[k * 2 + 1] = lie;
+        k++;
+      }
+      this.g.instanceCount = k;
+      if (k) for (const a of [this.tuftAttr, this.ownAttr]) { a.clearUpdateRanges(); a.addUpdateRange(0, k * a.itemSize); a.needsUpdate = true; }
+    }
+    this.shown = this.g.instanceCount > 0;
   }
 
   /** Just before the toon scene is drawn. */

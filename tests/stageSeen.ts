@@ -1,13 +1,14 @@
-// Which of the kept scenery a frame draws (src/engine/stageSeen.ts and StillList in stageLists.ts): every quad that lands on the
+// Which of the kept scenery and the tall grass a frame draws (src/engine/stageSeen.ts, StillList in stageLists.ts, tallGrass.ts): every quad that lands on the
 // screen, or whose reflection or shadow does, wherever the view is and however it got there; in the order they were
 // handed over; and not much of the rest.
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { ShaderMaterial } from 'three';
+import { Group, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import { must } from '../src/must';
 import { StageCamera } from '../src/engine/stageCamera';
 import { StillList } from '../src/engine/stageLists';
 import { STANDING, thrown } from '../src/engine/stageSeen';
+import { TallGrass } from '../src/engine/tallGrass';
 
 /** An upright quad: its foot from (x, y) to (x + w, y), `h` high, on ground `base` high. */
 interface Stood { x: number; y: number; w: number; h: number; base: number }
@@ -75,4 +76,48 @@ assert.equal(drawn(list).length, field.length);
 record(list, field.slice(0, 5), true);
 list.show(eye.seen(0), STANDING);
 assert.deepEqual(drawn(list), [0, 1, 2, 3, 4]);
+
+/** The tufts a meadow draws now, by their place, none when it is not shown. */
+function tufts(grass: TallGrass, root: Group): string[] {
+  const mesh = root.children[0];
+  assert.ok(mesh instanceof Mesh && mesh.geometry instanceof InstancedBufferGeometry);
+  const at = must(mesh.geometry.getAttribute('iTuft'), 'the tufts'), own = must(mesh.geometry.getAttribute('iOwn'), 'their numbers');
+  return grass.shown ? Array.from({ length: mesh.geometry.instanceCount }, (_, i) => [at.getX(i), at.getY(i), at.getZ(i), at.getW(i), own.getX(i), own.getY(i)].join(' ')) : [];
+}
+const meadow = fc.array(fc.record({ x: fc.integer({ min: 0, max: W }), y: fc.integer({ min: 0, max: D }), tall: fc.integer({ min: 3, max: 21 }), burnt: fc.constantFrom(-1, 0, 0.5, 2) }), { maxLength: 60 });
+// the tall grass: every tuft that can show is drawn just as it was planted, in that order, and what is burned or grows back shows at once
+fc.assert(fc.property(meadow, meadow, walk, fc.integer({ min: 0, max: 6 }), (first, later, way, when) => {
+  const root = new Group(), lie = (x: number, y: number): number => (x + y) % MOST, grass = new TallGrass(root, { uAmb: { value: 0 }, uInk: { value: 0 } }, lie);
+  let planted = first;
+  const plant = (): void => { grass.clear(); planted.forEach((t, i) => { grass.plant(t.x, t.y, t.tall, t.burnt, i % 8 / 8); }); grass.done(); };
+  plant();
+  let x = 0, y = 0;
+  way.forEach((v, step) => {
+    if (step === when) { planted = later; plant(); }
+    if (v.step) { x += 9; y -= 7; } else { x = v.x; y = v.y; }
+    eye.begin({ x, y, viewW: 640, viewH: 384 });
+    grass.shown = false;
+    assert.deepEqual(tufts(grass, root), []);
+    grass.show(step, { x, y }, { x: 1, y: 0, k: 0 });
+    grass.within(eye.seen(MOST), STANDING);
+    const seen = tufts(grass, root), all = planted.map((t, i) => [t.x, t.y, t.tall, t.burnt, i % 8 / 8, lie(t.x, t.y)].join(' '));
+    let k = 0;
+    planted.forEach((t, i) => {
+      if (seen[k] === all[i]) { k++; return; }
+      // left out: no part of it, leaning any way, is on the screen
+      const up = lie(t.x, t.y) + t.tall;
+      for (const dx of [-30, 0, 30]) for (const h of [0, up, -up]) assert.ok(!onScreen(t.x + dx, t.y, h), `a tuft at ${t.x},${t.y} shows from ${x},${y} and is not drawn`);
+    });
+    assert.equal(k, seen.length, 'in the order they were planted, and nothing else');
+  });
+}), { numRuns: 300 });
+// of a wide meadow the view draws what is in it and few more
+const wide = new Group(), all = new TallGrass(wide, { uAmb: { value: 0 }, uInk: { value: 0 } }, () => 0);
+all.clear();
+for (const t of field) all.plant(t.x, t.y, 10, 0, 0);
+all.done();
+eye.begin({ x: 480, y: 350, viewW: 640, viewH: 384 });
+all.show(0, { x: 0, y: 0 }, { x: 0, y: 0, k: 0 }); all.within(eye.seen(0), STANDING);
+const blades = tufts(all, wide).length;
+assert.ok(blades >= inView && blades < inView * 2.4, `${blades} tufts of ${field.length}, ${inView} in view`);
 console.log('stage seen ok');
