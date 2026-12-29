@@ -1,4 +1,4 @@
-// The bookkeeping that keeps the HD stage's three 'over' sheets (lit ground, glowing ground, front; hdView.ts) from
+// The bookkeeping that keeps the HD stage's three 'over' sheets (lit ground, glowing ground, front; hdEffects.ts) from
 // being sent to the graphics card more than they must: the parts of a sheet drawn on (Patches), and a fingerprint of
 // how it was drawn (Print), so a sheet drawn just as it was last frame is not sent again.
 import { unchanging } from '../engine/assets';
