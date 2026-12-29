@@ -127,6 +127,7 @@ for (let seed = 1; seed <= tries(15); seed++) {
     if (frame && again && plain && !moved && !lost) { assert.equal(card.sent, 0, 'the same drawing in the same place is not sent again'); idle++; }
     const over = must(card.held.get('over'), 'the sheets');
     assert.deepEqual([over.w, over.h], [rect.w, rect.h * 3]);
+    assert.deepEqual([sheets.empty(0), sheets.empty(1), sheets.empty(2)], marks.map(l => !l.length), 'a sheet nothing was drawn on is empty');
     marks.forEach((l, n) => {
       for (let y = 0; y < rect.h; y++) for (let x = 0; x < rect.w; x++) {
         const got = over.px[(n * rect.h + y) * rect.w + x] ?? -1;

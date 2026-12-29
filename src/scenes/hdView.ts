@@ -314,7 +314,7 @@ export class HdView {
       shaft: [1, 0.85, 0.6, 0], bloom: 0.6, dofRange: 150, dofFall: 320, vignette: 0.55, void: true,
       cloud: 0, mist: [0, 0, 0, 0], sky: [0, 0, 0], rain: 0, wind: 0, grade: [0.06, 0.05, 0.1],
     } : this.outdoors(minutes, night);
-    st.end(look, this.effects.rect, t, FRONT_LIFT, this.focus);
+    st.end(look, this.effects.rect, t, this.effects.empty(2) ? null : FRONT_LIFT, this.focus);
     hd.drew = true;
   }
 }

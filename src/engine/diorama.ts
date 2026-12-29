@@ -501,8 +501,8 @@ export class Diorama {
     this.stillCasters.show({ x0: l.x - far, y0: l.y - far, x1: l.x + far, y1: l.y + far }, STILL, BY_LAMP);
   }
 
-  /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). */
-  end(look: DioramaLook, overRect: { x: number; y: number; w: number; h: number }, time: number, frontLift: number, focus: { x: number; y: number }): void {
+  /** Draw the frame onto the canvas. `overRect` is the part of the map the 'over' picture covers (three sheets, one under the other: lit ground, glowing ground, front). `frontLift` is how far above the ground the front sheet floats, null when there is nothing on it. */
+  end(look: DioramaLook, overRect: { x: number; y: number; w: number; h: number }, time: number, frontLift: number | null, focus: { x: number; y: number }): void {
     const r = this.r, canvas = r.domElement, eye = this.eye, cam = eye.cam, u = this.u;
     this.resize(canvas.width, canvas.height);
     const T = must(this.targets, 'the stage\'s pictures');
@@ -573,13 +573,16 @@ export class Diorama {
     this.draw(ground, 1);
     r.setRenderTarget(T.scene);
     this.drawLit([this.stillCards, this.cards]);
-    // what plays over the stage lies on a sheet a little above the ground, in front of everything
-    const o = overRect, front = this.frontB;
-    this.mu.front.uLift.value = frontLift;
-    front.length = 0;
-    front.quad(o.x, o.y, 0, o.x + o.w, o.y, 0, o.x, o.y + o.h, 0, o.x + o.w, o.y + o.h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    front.sync();
-    if (hills.length) this.draw(hills, 2); else this.draw(front);
+    // what plays over the stage lies on a sheet a little above the ground, in front of everything. It is as big as the
+    // screen and most frames have nothing on it, so then it is not drawn
+    if (frontLift !== null) {
+      const o = overRect, front = this.frontB;
+      this.mu.front.uLift.value = frontLift;
+      front.length = 0;
+      front.quad(o.x, o.y, 0, o.x + o.w, o.y, 0, o.x, o.y + o.h, 0, o.x + o.w, o.y + o.h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+      front.sync();
+      if (hills.length) this.draw(hills, 2); else this.draw(front);
+    }
     this.draw(this.glows);
 
     // the picture the ink's lines go in

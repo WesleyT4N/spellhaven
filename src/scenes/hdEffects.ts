@@ -26,7 +26,7 @@ class Sheet implements Paper {
   /** How it was drawn this frame, and the frame before: drawn just as it was, over the same part of the map, it is not sent again (a trap rune between the frames of its flicker). */
   readonly print = new Print(); private readonly printWas = new Print();
   /** Was it drawn on this frame, and does the graphics card hold a drawing of the frame before? */
-  private touched = false; private held = true;
+  touched = false; private held = true;
   /** The parts drawn on this frame, and those the graphics card holds something on. */
   private readonly parts = new Patches(); private readonly sent = new Patches();
   constructor(private readonly n: SheetN) {}
@@ -114,6 +114,9 @@ export class EffectSheets {
 
   /** Draw on one of them, in map pixels. */
   draw(n: SheetN, draw: (g: Ctx) => void): void { this.watched.draw(this.three[n], this.rect.x, this.rect.y, draw); }
+
+  /** Has nothing been drawn on this one this frame? What it showed before is wiped when the sheets are sent. */
+  empty(n: SheetN): boolean { return !this.three[n].touched; }
 
   /** Send what changed: each sheet only if something was drawn on it, or to wipe what it showed last frame. */
   send(to: SheetStage): void {
