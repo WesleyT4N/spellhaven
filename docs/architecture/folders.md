@@ -28,7 +28,9 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/game/skills.ts` | The skill tree: learning a skill with points (`learn`, `learnBlock`), and what learned skills change, read by each system through `skillTimes`, `skillMore`, `skillSlots`, `manaCost`, `castTime`, `nextFree`, `sellPrice` and `catchBreath`; see [Levels and the skill tree](skills.md) |
 | `src/game/drops.ts` | Drops: what is taken from the world is spilled as pieces that arc out, bounce and settle on the ground, then fly to the mage once he is near and go into the bag (`spill`, `stepDrops`, `dropsIn`, `canPull`, `restSpot`); see [Drops](drops.md) |
 | `src/game/flights.ts` | `dropFlights`: the shots and globs in the air are dropped whenever the mage is taken somewhere else (an exit, the morning, the night's call to the square, the script's `area`) |
-| `src/game/monsters.ts`, `hitFeel.ts` | Monster behaviour: the state machine, globs and boulders, fliers (`flying`), menders, a boss's moves and calls; hit tiers, the hit pause, slow motion and the mage's knockout |
+| `src/game/monsters.ts` | Monster behaviour: the step (`stepMonsters`), which the rest of the code imports from; the parts are in `src/game/monsters/` |
+| `src/game/monsters/` | `state.ts` (what is saved of the monsters, the numbers they share, `spawnMonster`, `placeMonsters`, `returnMonsters`, `removeMonsters`), `walking.ts` (getting about, fliers (`flying`), who is in reach), `strikes.ts` (what an attack does: dash, slam, glob, a mender's croak, a caller's howl), `thinking.ts` (the state machine, a function for each state, and how a boss picks its moves) |
+| `src/game/hitFeel.ts` | Hit tiers, the hit pause, slow motion and the mage's knockout |
 | `src/game/villagers.ts` | Villagers: their routes through the day, friendship, injury and death, and whether the story is leading one (`leading`) |
 | `src/game/talk.ts` | What villagers say: the line a villager says when the interact key reaches them (`stepTalk`), their news of the mage (`newsTalk`), and their remark when a spell leaves them Wet or Muddy (`stepRemarks`). Apart from `villagers.ts` because a line can come from the story or a request, and both read the villagers |
 | `src/game/memory.ts`, `gossip.ts`, `mischief.ts` | The town's memory: what happened, how often, and which villager knows of it (`remember`, `timesDone`, `recent`, `stepMemory`); villagers walking over to tell each other, calling out at what they see, and asking because of it (`stepGossip`, `exclaim`); magic on the town's own things that nobody asked for, and their mending overnight (`stepMischief`). See [The town's memory and gossip](memory.md) |
@@ -148,7 +150,7 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/stageSeen.ts` | Which quads of what is kept on the graphics card a frame can show: `SeenQuads`, and `ReadyPart`, the part of the map something was last made ready for |
 | `src/engine/stageMaterials.ts` | A material for each of the stage's passes, the uniforms they share, and the noise picture |
 | `src/engine/stageGround.ts` | `StageGround`: the picture of the ground, where its water is, and the grass planted on it |
-| `src/engine/stageRise.ts` | `StageRise`: an area's hills and ledges as one mesh, and the ground they keep the sun from |
+| `src/engine/stageRise.ts` | `StageRise`: an area's hills and ledges as one mesh, and the shade they throw on the ground |
 | `src/engine/stageShaders.ts` | The HD stage's shaders |
 | `src/engine/meadow.ts` | Where the lawns' grass stands, read off the picture of the ground, pure |
 | `src/engine/toonFx.ts` | `ToonFx`, the toon effects' particles as small inked 3D shapes on the stage, see [Spell effects](spells.md#spell-effects) |
