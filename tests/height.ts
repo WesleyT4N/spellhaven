@@ -184,17 +184,19 @@ for (const [key, p] of plots) assert.ok(key === plotKey('hill', p.tx, p.ty) && c
 assert.ok(back.garden.plots[plotKey('hill', 13, 15)]?.growth === 3, 'one on level ground stays');
 
 // ---- what the stage draws of a hill: every square of the mesh the view touches and few more, however the view has moved,
-// each corner of it in the shade the whole map would have there
+// each corner of it in the shade the whole map would have there, and into the shadows' picture every square with any shade and no other
 for (const a of [hill, town]) {
   const wide = areaW(a), deep = areaH(a), lie = { w: wide, h: deep, step: RISE, at: (x: number, y: number) => heightAt(a, x, y) };
-  const mesh = (): StageRise => { const r = new StageRise([new ShaderMaterial()]); r.lay(lie, null); return r; };
-  const read = (r: StageRise): { place: (k: number) => [number, number]; drawn: number[]; shade: (k: number) => number } => {
-    const g = must(r.meshes[0], 'its mesh').geometry, at = g.getAttribute('position'), dark = g.getAttribute('aShade'), index = must(g.getIndex(), 'its index');
-    return { place: k => [at.getX(k), at.getY(k)], drawn: Array.from({ length: g.drawRange.count }, (_, n) => index.getX(n)), shade: k => dark.getX(k) };
+  const mesh = (): StageRise => { const r = new StageRise([new ShaderMaterial()], new ShaderMaterial()); r.lay(lie, null); return r; };
+  const picked = (r: StageRise, mesh: number): number[] => { const g = must(r.meshes[mesh], 'its mesh').geometry, index = must(g.getIndex(), 'its index'); return Array.from({ length: g.drawRange.count }, (_, n) => index.getX(n)); };
+  const read = (r: StageRise): { place: (k: number) => [number, number]; drawn: number[]; dark: number[]; shade: (k: number) => number } => {
+    const at = must(r.meshes[0], 'its mesh').geometry.getAttribute('position'), shade = must(r.meshes[1], 'its shade').geometry.getAttribute('aShade');
+    return { place: k => [at.getX(k), at.getY(k)], drawn: picked(r, 0), dark: picked(r, 1), shade: k => shade.getX(k) };
   };
   const part = mesh(), all = mesh();
   all.show({ x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity });
   assert.equal(all.length, read(all).drawn.length, 'asked for everything, it draws everything');
+  let shady = 0;
   // the sun stands still while he walks, moves while he stands, and a cutscene in between sees the whole map
   for (const [n, [x, y, lean]] of ([[0, 0, 0.6], [8, 0, 0.6], [300, 200, 0.6], [300, 200, -0.9], [wide - 640, deep - 384, -0.9], [-60, 150, -0.9], [-60, 150, 1.4]] as const).entries()) {
     if (n === 4) part.show({ x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity });
@@ -211,7 +213,12 @@ for (const a of [hill, town]) {
     }
     assert.ok(drawn.size < touched * 1.7, `${a.id}: ${drawn.size} drawn for ${touched} in view`);
     for (const k of new Set(got.drawn)) assert.equal(got.shade(k), whole.shade(k), `${a.id}: the shade at ${got.place(k).join()}`);
+    const squares: number[] = [];
+    for (let k = 0; k < got.drawn.length; k += 6) { const six = got.drawn.slice(k, k + 6); if (six.some(c => got.shade(c) > 0)) squares.push(...six); }
+    assert.deepEqual(got.dark, squares, `${a.id}: the squares with any shade`);
+    shady += squares.length / got.drawn.length;
   }
+  assert.ok(shady > 0 && shady < 7, `${a.id}: some of the ground is in the hills' shade, and some is not`);
 }
 
 // ---- a damaged save, with an area there is none of, a hill that has lost who was on it or a tower that has lost its upgrades, still opens without a throw
