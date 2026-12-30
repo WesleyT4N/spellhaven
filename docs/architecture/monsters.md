@@ -1,6 +1,6 @@
 # Monsters
 
-`src/game/monsters.ts` and the table `src/game/data/monsters.ts`. A monster is an actor on the `wild` team with a brain kept beside it in `world.monsters.brains[id]`: its home, its target, where its hit is aimed, and any knockback still playing out. `stepMonsters` runs each living monster in the mage's area through one state machine.
+`src/game/monsters.ts` and the table `src/game/data/monsters.ts`. A monster is an actor on the `wild` team with a brain kept beside it in `world.monsters.brains[id]`: its home, its target, where its hit is aimed, and any knockback still playing out. `stepMonsters` runs each living monster in the mage's area through one state machine. Its parts are in `src/game/monsters/`: `thinking.ts` has a function for each state below, `walking.ts` and `strikes.ts` are how it gets about and what its attacks do, and `state.ts` is what is saved.
 
 ```mermaid
 stateDiagram-v2

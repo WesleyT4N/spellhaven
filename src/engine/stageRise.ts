@@ -5,8 +5,9 @@
 // the map, so they lie over the hills by themselves. What the hills themselves keep the sun from is worked out here, at
 // each corner of the mesh, and drawn into the same picture (`shade`).
 //
-// The mesh is of the whole area, and four pictures a frame are drawn with it, but the view shows a third of it or less. So
-// each frame says which part it can show (`show`), and only the squares there are drawn and shaded.
+// The mesh is of the whole area, and up to four pictures a frame are drawn with it, but the view shows a third of it or less.
+// So each frame says which part it can show (`show`), and only the squares there are drawn and shaded. Into the picture of
+// the shadows go only those of them that have any shade.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type ShaderMaterial } from 'three';
 import type { Part } from './stageCamera';
 import { STRETCH, type Drawn } from './stageLists';
@@ -28,6 +29,28 @@ const SUN_FAR = 220, SUN_STEPS = 22;
 /** Ground this much higher than the sun's light on its way to a corner keeps all of it off (map pixels). */
 const DARK = 7;
 
+/** Which squares of the mesh a material draws now, as the corners of their triangles: what the graphics card is given. */
+class Picked {
+  private readonly index: BufferAttribute;
+  private n = 0;
+  /** Draw from `geo`, `most` corners at most. */
+  constructor(private readonly geo: BufferGeometry, most: number) {
+    this.index = new BufferAttribute(new Uint32Array(most), 1).setUsage(DynamicDrawUsage);
+    geo.setIndex(this.index); geo.setDrawRange(0, 0);
+  }
+  /** Pick others: none so far. */
+  anew(): void { this.n = 0; }
+  /** The square whose six corners stand in `whole` from `at` on. */
+  add(whole: Uint32Array, at: number): void { const out = this.index.array; for (let k = at; k < at + 6; k++) out[this.n++] = whole[k] ?? 0; }
+  /** All are picked: draw them. */
+  done(): void {
+    const { geo, index, n } = this;
+    geo.setDrawRange(0, n);
+    if (!n) return;
+    index.clearUpdateRanges(); index.addUpdateRange(0, n); index.needsUpdate = true;
+  }
+}
+
 /** The place in a sorted list of the last number no higher than `v` (the first when all are). */
 function before(list: readonly number[], v: number): number {
   let lo = 0, hi = list.length - 1;
@@ -36,7 +59,7 @@ function before(list: readonly number[], v: number): number {
 }
 
 export class StageRise implements Drawn {
-  /** The mesh, once for each material it is drawn with. */
+  /** The mesh, once for each material the ground is drawn with, and last for the shade the hills throw on it. */
   readonly meshes: Mesh[];
   /** How many corners the whole mesh is drawn from: 0 when the ground is flat, and this is not used. */
   length = 0;
@@ -44,8 +67,8 @@ export class StageRise implements Drawn {
   max = 0;
   private rise: Rise | null = null;
   private xs: number[] = []; private ys: number[] = [];
-  /** The corners of every square, six each, row by row; and those of the squares that are drawn now, which is what the graphics card is given. */
-  private whole = new Uint32Array(0); private shown = new BufferAttribute(new Uint32Array(0), 1);
+  /** The corners of every square, six each, row by row; the squares whose ground is drawn now, and those of them that have any shade. */
+  private whole = new Uint32Array(0); private shown = new Picked(new BufferGeometry(), 0); private dark = new Picked(new BufferGeometry(), 0);
   /** The lines of the mesh the squares drawn now lie between, as places in `xs` and `ys`, and the part of the map they were made ready for. */
   private i0 = 0; private i1 = 0; private j0 = 0; private j1 = 0;
   private readonly ready = new ReadyPart();
@@ -53,8 +76,8 @@ export class StageRise implements Drawn {
   private shaded = new BufferAttribute(new Uint8Array(4), 4, true); private shadedFor = new Uint32Array(0);
   private sunFor = ''; private sunLean = 0; private sunReach = 0; private suns = 0; private moved = false;
 
-  constructor(mats: ShaderMaterial[]) {
-    this.meshes = mats.map(m => {
+  constructor(ground: ShaderMaterial[], shade: ShaderMaterial) {
+    this.meshes = [...ground, shade].map(m => {
       const mesh = new Mesh(new BufferGeometry(), m);
       mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.matrix.copy(STRETCH); mesh.matrixWorldNeedsUpdate = true;
       return mesh;
@@ -103,18 +126,17 @@ export class StageRise implements Drawn {
       if (Math.abs(h - rise.at(x1, y1)) < Math.abs(rise.at(x1, y) - rise.at(x, y1))) whole.set([k, k + 1, down + 1, k, down + 1, down], at);
       else whole.set([k, k + 1, down, down, k + 1, down + 1], at);
     }));
-    const geo = new BufferGeometry(), buf = new InterleavedBuffer(a, FLOATS);
-    geo.setAttribute('position', new InterleavedBufferAttribute(buf, 3, 0));
+    const geo = new BufferGeometry(), shade = new BufferGeometry(), buf = new InterleavedBuffer(a, FLOATS), place = new InterleavedBufferAttribute(buf, 3, 0);
+    geo.setAttribute('position', place);
     geo.setAttribute('aUV', new InterleavedBufferAttribute(buf, 2, 3));
     geo.setAttribute('aMisc', new InterleavedBufferAttribute(buf, 4, 5));
     geo.setAttribute('aBase', new InterleavedBufferAttribute(buf, 1, 5)); // always 0: its corners' own heights say it all
     this.shaded = new BufferAttribute(new Uint8Array(n * ys.length * 4), 4, true).setUsage(DynamicDrawUsage);
-    geo.setAttribute('aShade', this.shaded);
     this.shadedFor = new Uint32Array(n * ys.length);
-    this.shown = new BufferAttribute(new Uint32Array(whole.length), 1).setUsage(DynamicDrawUsage);
-    geo.setIndex(this.shown);
-    this.meshes[0]?.geometry.dispose();
-    for (const m of this.meshes) m.geometry = geo;
+    shade.setAttribute('position', place);
+    shade.setAttribute('aShade', this.shaded);
+    this.shown = new Picked(geo, whole.length); this.dark = new Picked(shade, whole.length);
+    this.meshes.forEach((m, i) => { m.geometry.dispose(); m.geometry = i < this.meshes.length - 1 ? geo : shade; });
     this.length = whole.length;
   }
 
@@ -127,18 +149,17 @@ export class StageRise implements Drawn {
     const { xs, ys, whole, ready } = this, across = xs.length - 1;
     const i0 = this.i0 = Math.min(across - 1, before(xs, ready.x0)), i1 = this.i1 = Math.min(across, before(xs, ready.x1) + 1);
     const j0 = this.j0 = Math.min(ys.length - 2, before(ys, ready.y0)), j1 = this.j1 = Math.min(ys.length - 1, before(ys, ready.y1) + 1);
-    const { shown } = this, out = shown.array;
-    let n = 0;
-    for (let j = j0; j < j1; j++) for (let k = (j * across + i0) * 6, end = (j * across + i1) * 6; k < end; k++) out[n++] = whole[k] ?? 0;
-    shown.clearUpdateRanges(); shown.addUpdateRange(0, n); shown.needsUpdate = true;
-    this.meshes[0]?.geometry.setDrawRange(0, n);
+    this.shown.anew();
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) this.shown.add(whole, (j * across + i) * 6);
+    this.shown.done();
     this.moved = true;
   }
 
   /**
    * Work out where the hills keep the sun off the ground that is drawn, if the sun or the view has moved since: its light
    * leans `lean` east and reaches `reach` toward the viewer for each pixel it falls. A corner is worked out once for each
-   * place of the sun, when it first comes into view, so the sun's move costs the ground on the screen and not the whole map.
+   * place of the sun, when it first comes into view, so the sun's move costs the ground on the screen and not the whole map. A square
+   * with no shade at any corner would leave the picture as it is, so it is not drawn into it.
    */
   sun(lean: number, reach: number): void {
     const r = this.rise, key = `${lean.toFixed(1)} ${reach.toFixed(1)}`;
@@ -165,6 +186,12 @@ export class StageRise implements Drawn {
       out[k * 4] = 255 * Math.min(1, over / DARK);
     }
     if (some) this.shaded.needsUpdate = true;
+    this.dark.anew();
+    for (let j = this.j0; j < this.j1; j++) for (let i = this.i0; i < this.i1; i++) {
+      const k = j * n + i;
+      if (out[k * 4] || out[(k + 1) * 4] || out[(k + n) * 4] || out[(k + n + 1) * 4]) this.dark.add(this.whole, (j * (n - 1) + i) * 6);
+    }
+    this.dark.done();
   }
 
   /** Nothing to send: it is sent when it is laid. */

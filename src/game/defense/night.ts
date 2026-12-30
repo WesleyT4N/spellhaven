@@ -10,7 +10,7 @@ import { GATES, waveCount, wavesOf } from '../data/waves';
 import type { GameEvent } from '../events';
 import { dropFlights } from '../flights';
 import { isDown, knockOut, settle } from '../hitFeel';
-import { removeMonsters, spawnMonster } from '../monsters';
+import { removeMonsters, spawnMonster } from '../monsters/state';
 import { grant } from '../progress';
 import { endDay } from '../time';
 import { addFriendship, VILLAGER_SPEED } from '../villagers';

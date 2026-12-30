@@ -170,11 +170,14 @@ export function monsterRow(id: string): MonsterRow {
 /** Is this row a boss? */
 export const isBoss = (row: string): boolean => MONSTERS.some(m => m.id === row && m.boss !== undefined);
 
+/** The numbers of an attack: a monster's row, and for a boss's move the move's name and whom it calls. */
+export type Attack = MonsterRow & { move?: string; calls?: Move['calls'] };
+
 /**
  * The row a monster attacks by right now: its own, or, for a boss that has picked a move, its row with that
  * move's numbers in place of its own. `move` names the move (absent for a monster with one attack).
  */
-export function attackOf(row: MonsterRow, move: number | undefined): MonsterRow & { move?: string; calls?: Move['calls'] } {
+export function attackOf(row: MonsterRow, move: number | undefined): Attack {
   const m = move === undefined ? undefined : row.boss?.moves[move];
   return m ? { ...row, ...m } : row;
 }

@@ -142,7 +142,7 @@ export class Diorama {
     this.casters = new QuadList(1 << 16, [m.cast, m.lampCast]);
     this.groundB = new QuadList(1 << 8, [m.ground, m.idGround]);
     this.frontB = new QuadList(1 << 6, [m.front]);
-    this.rise = new StageRise([m.ground, m.idGround, m.front, m.hillShade]);
+    this.rise = new StageRise([m.ground, m.idGround, m.front], m.hillShade);
     this.glows = new GlowList(1 << 12, [m.glow, m.glowMirror]);
     this.stillCards = new StillList(1 << 14, [m.card, m.mirror]);
     this.stillPanels = new StillList(1 << 18, [m.card, m.id, m.mirror]);
