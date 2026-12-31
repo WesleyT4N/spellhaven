@@ -563,11 +563,13 @@ export class Diorama {
     const g = this.mu.ground;
     g.uRes.value.set(T.scene.width, T.scene.height);
     g.uVoid.value = look.void ? 1 : 0;
+    // the models first, then the ground, then its grass: the ground is the dearest of them to work out, and what a model
+    // hides of it is passed over
+    this.drawLit([this.stillPanels, this.panels]);
     this.drawLit([ground]);
     this.land.drawGrass(r, this.camera, seen, STANDING);
-    // the models first; the depth of the ground and the models alone is kept aside, because only they get an inked
-    // edge at the end. Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
-    this.drawLit([this.stillPanels, this.panels]);
+    // the depth of the ground and the models alone is kept aside, because only they get an inked edge at the end.
+    // Sprites (characters, lamp posts) come with their own drawn outline and are left as they are
     r.setRenderTarget(T.ink); r.setClearColor(this.col.setRGB(0.5, 0.5, 1), 0); r.clear(true, true, false);
     this.draw(this.stillPanels, 1); this.draw(this.panels, 1);
     this.draw(ground, 1);

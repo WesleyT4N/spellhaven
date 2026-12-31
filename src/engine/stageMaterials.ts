@@ -1,7 +1,7 @@
 // What the stage's passes are drawn with (diorama.ts): a Three.js material for each of the shaders in stageShaders.ts, the
 // uniforms they share and those of their own, and how what each draws goes over what is there.
 import {
-  AddEquation, CustomBlending, DataTexture, DoubleSide, GLSL3, LessEqualDepth, LinearFilter, Matrix4, MaxEquation, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
+  AddEquation, CustomBlending, DataTexture, DoubleSide, GLSL3, LessDepth, LessEqualDepth, LinearFilter, Matrix4, MaxEquation, NoBlending, OneFactor, OneMinusSrcAlphaFactor,
   RawShaderMaterial, RepeatWrapping, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4, type IUniform, type Texture,
 } from 'three';
 import { TUFT_H, TUFT_KINDS, TUFT_W } from './meadow';
@@ -47,7 +47,7 @@ const PREMULT = { blending: CustomBlending, blendEquation: AddEquation, blendSrc
 /** Shadows overlap without getting darker: the darkest wins. */
 const DARKEST = { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor };
 const DEPTH = { depthTest: true, depthWrite: true, depthFunc: LessEqualDepth };
-/** The ground is pushed a hair back, so a model's face lying on it (a room's floor) always wins and never flickers with it. */
+/** The ground is pushed a hair back, so a model's face lying on it (a room's floor) always wins and never flickers with it. It is drawn after the models, so where the two are still level the model stays. */
 const BEHIND = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 };
 
 function shader(vertexShader: string, fragmentShader: string, uniforms: Uniforms, o: Record<string, unknown> = {}): RawShaderMaterial {
@@ -94,7 +94,7 @@ export type StageMaterials = Record<'ground' | 'card' | 'id' | 'idGround' | 'fro
 /** A material for every pass, over the uniforms the frame sets. */
 export function stageMaterials(u: SharedUniforms, mu: OwnUniforms): StageMaterials {
   return {
-    ground: lit(FRAG_GROUND, { ...u, ...mu.ground }, { ...DEPTH, ...BEHIND }),
+    ground: lit(FRAG_GROUND, { ...u, ...mu.ground }, { ...DEPTH, ...BEHIND, depthFunc: LessDepth }),
     card: lit(FRAG_CARD, u, { ...DEPTH, ...PREMULT }),
     id: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: num(0) }, DEPTH),
     idGround: shader(VERT_WORLD, FRAG_ID, { ...u, uPlain: num(1) }, { ...DEPTH, ...BEHIND }),
