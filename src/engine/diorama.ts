@@ -13,22 +13,26 @@
 //
 // Three.js owns the graphics card here: the renderer, the camera, the render targets, textures, buffers and every
 // draw call, and the light. The sky, the sun or moon, and every lamp, fire and window are Three.js lights in a scene
-// of their own (`world`); Three.js hands the stage's shaders their colours and places.
-// Shadows are the stage's own (VERT_CAST), not Three.js's shadow maps, which crash some phones. The look itself is the stage's own shaders (below), run as Three.js shader materials.
+// of their own (`world`, set by stageLights.ts); Three.js hands the stage's shaders their colours and places.
+// Shadows are the stage's own (VERT_CAST), not Three.js's shadow maps, which crash some phones. The look itself is the stage's
+// own shaders (stageShaders.ts), run as Three.js shader materials (stageMaterials.ts). Those that fill a whole picture, up to
+// the finished one on the screen, are run by stagePasses.ts.
 import {
-  AmbientLight, Box2, Camera, Color, ColorManagement, DataTexture, DepthTexture, DirectionalLight, HalfFloatType, LinearFilter, LinearSRGBColorSpace, Mesh, NearestFilter,
-  PlaneGeometry, PointLight, RedFormat, RepeatWrapping, Scene, ShaderMaterial, Texture, UnsignedByteType, UnsignedIntType, Vector2, WebGLRenderer,
-  WebGLRenderTarget, type TextureDataType,
+  Box2, Color, ColorManagement, DataTexture, HalfFloatType, LinearSRGBColorSpace, RedFormat, RepeatWrapping, Scene, ShaderMaterial, Texture, UnsignedByteType, Vector2, WebGLRenderer,
+  type Camera, type TextureDataType, type WebGLRenderTarget,
 } from 'three';
 import { must } from '../must';
 import { isRecord } from '../guards';
 import { StageCamera, type Cam, type Part } from './stageCamera';
 import { StageGround } from './stageGround';
-import { COS, GlowList, QuadList, SIN, StillList, STRETCH, UNSTRETCH, type AtlasPoint, type Corner, type Drawn, type Four } from './stageLists';
+import { StageLights } from './stageLights';
+import { GlowList, QuadList, StillList, STRETCH, UNSTRETCH, type AtlasPoint, type Corner, type Drawn, type Four } from './stageLists';
 import { noisePicture, own, pixels, shared, stageMaterials, type StageMaterials } from './stageMaterials';
+import type { DioramaLight, DioramaLook } from './stageLook';
+import { sheet, StagePasses } from './stagePasses';
 import { StageRise, type Hole, type Rise } from './stageRise';
 import { STANDING, thrown } from './stageSeen';
-import { CARD, LAMPS } from './stageShaders';
+import { CARD } from './stageShaders';
 import { ToonFx } from './toonFx';
 
 export { PITCH, eachCorner, type Four } from './stageLists';
@@ -37,37 +41,9 @@ const STILL = [0, 0, 0, 0] as const;
 /** The ways of the lists of casters: as the sun throws them, and as the shadow lamp does. */
 const BY_SUN = 0, BY_LAMP = 1;
 
-/**
- * A light at a point of the map, reaching `radius` pixels. With `shadow` it may throw shadows (the nearest such light
- * does): it names the thing that holds the light (a lamp post, a hearth), whatever stands within `r` pixels of its
- * foot (x, y) on the map, which throws no shadow in its own light.
- */
-export interface DioramaLight { x: number; y: number; h: number; radius: number; r: number; g: number; b: number; shadow?: { x: number; y: number; r: number } }
-/** How the stage is lit and finished this frame. Colours are 0 to 1. */
-export interface DioramaLook {
-  /** The light everything gets in the open (the sky's and the sun's or moon's together). */
-  ambient: [number, number, number];
-  /** The haze the far ground fades into, and the colour of nothing. */
-  fog: [number, number, number];
-  /** What the light in the sun's shadow is multiplied by, and how strong the shadows are (0 to 1): the sky gets what is left in the shadow, the sun the rest. */
-  shadowTint: [number, number, number]; shadowAlpha: number;
-  /** How far a shadow leans east and reaches toward the viewer, in pixels for each pixel of height: which way the sun shines. */
-  lean: number; reach: number;
-  /** Light shafts: colour and strength. */
-  shaft: [number, number, number, number];
-  bloom: number;
-  /** Depth of field: how far from the focus stays sharp, and over how much more it goes fully soft (map pixels of depth). */
-  dofRange: number; dofFall: number;
-  vignette: number;
-  /** How much of the sun the drifting clouds take, the haze's colour and strength, the sky as water shows it, how hard it rains (0 to 1), how hard the wind blows (0 on an ordinary day, 1 a storm from the west, -1 one from the east), and the grade (cool shadows, warm lights, contrast). */
-  cloud: number; mist: [number, number, number, number]; sky: [number, number, number]; rain: number; wind: number; grade: [number, number, number];
-  /** Off the map there is nothing (a room), not more ground. */
-  void: boolean;
-}
-
 interface Targets {
   scene: WebGLRenderTarget; ink: WebGLRenderTarget;
-  half: [WebGLRenderTarget, WebGLRenderTarget]; quarter: [WebGLRenderTarget, WebGLRenderTarget]; shadow: [WebGLRenderTarget, WebGLRenderTarget];
+  shadow: [WebGLRenderTarget, WebGLRenderTarget];
   mirror: WebGLRenderTarget;
 }
 
@@ -75,8 +51,6 @@ export class Diorama {
   private readonly r: WebGLRenderer;
   private readonly eye = new StageCamera();
   private readonly camera = this.eye.camera;
-  /** The camera for passes that fill the screen: their shader ignores it. */
-  private readonly flat = new Camera();
   /** Uniforms every stage material shares, so they are set once a frame. */
   private readonly u = shared();
   /** Uniforms of single materials. */
@@ -86,11 +60,9 @@ export class Diorama {
    * The lit scene: the lights and the lit meshes, each hidden but while it is drawn (`draw`), so a draw of the scene draws that one mesh in Three.js's light.
    */
   private readonly world = new Scene();
-  private readonly sky = new AmbientLight(0xffffff, 1);
-  private readonly sun = new DirectionalLight(0xffffff, 1);
-  /** The lamps: always LAMPS of them, so the shaders never change; those not lit this frame are dark. The first may throw shadows. */
-  private readonly lamps: PointLight[] = [];
-  private readonly post: Mesh;
+  private readonly lights: StageLights;
+  /** The passes that fill a whole picture: soft shadows, the soft copies, the ink's lines and the finished picture. */
+  private readonly passes: StagePasses;
   /** The hills of the area shown, if it has any. */
   private readonly rise: StageRise;
   /** The ground's relief, its grass and its water. */
@@ -99,9 +71,8 @@ export class Diorama {
   private src: Record<string, Texture> = {};
   private texSize: Record<string, [number, number]> = {};
   private targets: Targets | null = null;
-  /** The ink's lines, one pixel for each game pixel of the view (FRAG_INK). */
-  private lines: WebGLRenderTarget | null = null;
-  private hdr: boolean;
+  /** How the pictures keep their colours: brighter than white where the graphics card can. */
+  private readonly colour: TextureDataType;
   private w = 0; private h = 0;
   // this frame
   private cards: QuadList; private panels: QuadList; private shadows: QuadList; private casters: QuadList; private glows: GlowList; private groundB: QuadList; private frontB: QuadList;
@@ -115,7 +86,6 @@ export class Diorama {
   drawnBy: unknown = null;
   /** Bytes of pictures sent to the graphics card since the stage was made (`info.sent`): the frame timer and `npm run perf` show it a frame. */
   private sentBytes = 0;
-  private lights: DioramaLight[] = [];
   /** The spell effects as toon particles (toonFx.ts): a scene fills it each frame, and it is drawn after the cards. */
   readonly toon = new ToonFx(STRETCH, (x, y) => this.rise.at(x, y), (x, y) => this.eye.aside(x, y, this.rise.at(x, y)));
   // kept for reuse, so a frame makes nothing new
@@ -132,7 +102,7 @@ export class Diorama {
     r.outputColorSpace = LinearSRGBColorSpace;
     r.autoClear = false; r.sortObjects = false;
     r.info.autoReset = false; // counted over the whole frame: `end` resets it
-    this.hdr = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');
+    this.colour = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float') ? HalfFloatType : UnsignedByteType;
     const m = this.m = stageMaterials(this.u, this.mu);
     this.u.uNoise.value = noisePicture();
     this.cards = new QuadList(1 << 15, [m.card, m.mirror]);
@@ -149,18 +119,15 @@ export class Diorama {
     this.stillShadows = new StillList(1 << 12, [m.shadow]);
     this.stillCasters = new StillList(1 << 18, [m.cast, m.lampCast], [BY_SUN, BY_LAMP]);
     this.toCards = this.cards; this.toPanels = this.panels; this.toShadows = this.shadows; this.toCasters = this.casters;
-    this.post = new Mesh(new PlaneGeometry(2, 2), m.copy);
-    this.post.frustumCulled = false; this.post.matrixAutoUpdate = false;
-    this.land = new StageGround(this.u, m, this.post, this.flat);
+    this.passes = new StagePasses(r, m, this.mu, this.colour);
+    const { post, flat } = this.passes;
+    this.land = new StageGround(this.u, m, post, flat);
 
     // Three.js works out where everything in a scene is again for each `render`, and a frame has two dozen. Here only
-    // the lights of the lit scene move, which `aimSun` and `lamp` place
-    this.flat.matrixWorldAutoUpdate = false;
+    // the lights of the lit scene move, which StageLights places
     const w = this.world;
     w.matrixAutoUpdate = w.matrixWorldAutoUpdate = false;
-    w.add(this.sky, this.sun, this.sun.target);
-    this.sun.matrixAutoUpdate = false;
-    for (let i = 0; i < LAMPS; i++) { const l = new PointLight(0xffffff, 0, 0, 0); l.matrixAutoUpdate = false; this.lamps.push(l); w.add(l); }
+    this.lights = new StageLights(w, this.u, this.mu, (x, y) => this.rise.at(x, y));
     // in the order they are drawn: the still scenery before this frame's
     for (const b of [this.groundB, this.rise, this.stillPanels, this.panels, this.stillCards, this.cards]) for (const mesh of b.meshes) {
       if (mesh.material instanceof ShaderMaterial && mesh.material.lights) { mesh.visible = false; w.add(mesh); }
@@ -170,17 +137,17 @@ export class Diorama {
     let bad = '';
     r.debug.onShaderError = (gl, program, vs, fs) => { bad = `${gl.getShaderInfoLog(vs) ?? ''} ${gl.getShaderInfoLog(fs) ?? ''} ${gl.getProgramInfoLog(program) ?? ''}`.trim() || 'link failed'; };
     for (const mat of Object.values(m)) {
-      this.post.material = mat;
+      post.material = mat;
       // a lit material is built for the lights it will have
-      if (mat.lights) w.add(this.post);
-      r.compile(mat.lights ? w : this.post, this.camera);
-      w.remove(this.post);
+      if (mat.lights) w.add(post);
+      r.compile(mat.lights ? w : post, this.camera);
+      w.remove(post);
       // reading the program's uniforms makes Three.js link it now, so a broken shader shows here
       const props: unknown = r.properties.get(mat), program = isRecord(props) ? props.currentProgram : undefined;
       if (isRecord(program) && typeof program.getUniforms === 'function') Reflect.apply(program.getUniforms, program, []);
       if (bad) throw new Error(`shader: ${bad}`);
     }
-    this.post.material = m.copy;
+    post.material = m.copy;
     // a phone may take the graphics away and give them back: Three.js sends everything again but what was drawn once
     canvas.addEventListener('webglcontextrestored', () => { this.land.lost(); });
   }
@@ -277,29 +244,23 @@ export class Diorama {
     this.w = w; this.h = h;
     this.r.setSize(w, h, false);
     const old = this.targets;
-    if (old) for (const t of [old.scene, old.ink, ...old.half, ...old.quarter, ...old.shadow, old.mirror]) t.dispose();
-    const colour: TextureDataType = this.hdr ? HalfFloatType : UnsignedByteType;
-    const target = (tw: number, th: number, type: TextureDataType, depth = false, sharp = false): WebGLRenderTarget => new WebGLRenderTarget(Math.max(1, tw), Math.max(1, th), {
-      type, depthBuffer: depth, stencilBuffer: false, generateMipmaps: false,
-      minFilter: sharp ? NearestFilter : LinearFilter, magFilter: sharp ? NearestFilter : LinearFilter,
-      ...(depth ? { depthTexture: new DepthTexture(Math.max(1, tw), Math.max(1, th), UnsignedIntType) } : {}),
-    });
-    const hw = w >> 1, hh = h >> 1, qw = w >> 2, qh = h >> 2;
+    if (old) for (const t of [old.scene, old.ink, ...old.shadow, old.mirror]) t.dispose();
+    this.passes.resize(w, h);
+    const colour = this.colour, hw = w >> 1, hh = h >> 1;
     this.targets = {
-      scene: target(w, h, colour, true),
+      scene: sheet(w, h, colour, true),
       // the ink's own picture, of the ground and the models only (see `end`): how far, and which model facing which way
-      ink: target(w, h, UnsignedByteType, true, true),
-      half: [target(hw, hh, colour), target(hw, hh, colour)],
-      quarter: [target(qw, qh, colour), target(qw, qh, colour)],
-      shadow: [target(hw, hh, UnsignedByteType), target(hw, hh, UnsignedByteType)],
-      mirror: target(hw, hh, colour, true),
+      ink: sheet(w, h, UnsignedByteType, true, true),
+      shadow: [sheet(hw, hh, UnsignedByteType), sheet(hw, hh, UnsignedByteType)],
+      mirror: sheet(hw, hh, colour, true),
     };
   }
 
   /** Start a frame: where the flat game's camera is (its top-left corner and size in game pixels). */
   begin(cam: Cam): void {
     this.eye.begin(cam);
-    this.cards.length = this.panels.length = this.shadows.length = this.casters.length = this.glows.length = this.lights.length = 0;
+    this.cards.length = this.panels.length = this.shadows.length = this.casters.length = this.glows.length = 0;
+    this.lights.begin();
     this.cards.filled = this.panels.filled = this.shadows.filled = this.casters.filled = this.glows.filled = true;
     for (let i = 0; i < this.feetN; i++) this.u.uFeet.value[i]?.set(0, 0, 0);
     this.feetN = 0;
@@ -385,26 +346,14 @@ export class Diorama {
     this.toShadows.quad(x - rx, y - ry, 0, x + rx, y - ry, 0, x - rx, y + ry, 0, x + rx, y + ry, 0, -1, -1, 1, -1, -1, 1, 1, 1, 2, 0, 0, 0, 0, 0, 1);
   }
 
-  /** A light at a point: it lights the ground, the cards and the models near it (a Three.js point light, see `end`). */
-  light(l: DioramaLight): void { this.lights.push(l); }
+  /** A light at a point: it lights the ground, the cards and the models near it (a Three.js point light, see StageLights). */
+  light(l: DioramaLight): void { this.lights.add(l); }
 
   /** A soft ball of light in the air (a lamp's halo, a firefly, a mote of dust): `size` is its radius in pixels. */
   glow(x: number, y: number, h: number, size: number, r: number, g: number, b: number): void {
     this.glows.ball(x, y, h + this.rise.at(x, y), size, r, g, b);
   }
 
-  /** Fill the screen from `src` with a pass's material, into `t` (the canvas when null). */
-  private pass(t: WebGLRenderTarget | null, which: 'copy' | 'blur' | 'bright' | 'ink' | 'final', src: Texture): void {
-    this.mu[which].uTex.value = src;
-    this.post.material = this.m[which];
-    this.r.setRenderTarget(t);
-    this.r.render(this.post, this.flat);
-  }
-  private blur(a: WebGLRenderTarget, b: WebGLRenderTarget, step: number): void {
-    const dir = this.mu.blur.uDir.value;
-    dir.set(step / a.width, 0); this.pass(b, 'blur', a.texture);
-    dir.set(0, step / a.height); this.pass(a, 'blur', b.texture);
-  }
   /** Draw a list, if anything is on it, into the target already set. */
   private draw(b: Drawn, mesh = 0, camera: Camera = this.camera): void {
     if (!b.length) return;
@@ -432,62 +381,6 @@ export class Diorama {
   get info(): { calls: number; triangles: number; textures: number; geometries: number; sent: number } {
     const i = this.r.info;
     return { calls: i.render.calls, triangles: i.render.triangles, textures: i.memory.textures, geometries: i.memory.geometries, sent: this.sentBytes };
-  }
-
-  /** Point the sun: its light leans `lean` east and reaches `reach` toward the viewer for each pixel it falls. */
-  private aimSun(lean: number, reach: number): void {
-    this.sun.matrixWorld.setPosition(-lean, 1 / COS, -reach / SIN);
-    this.u.uFall.value.set(lean, reach);
-  }
-
-  /** Set lamp i from a light of the scene's, or put it out. */
-  private lamp(i: number, d: DioramaLight | undefined): void {
-    const l = must(this.lamps[i], 'a lamp'), at = must(this.u.uLampAt.value[i], 'a lamp\'s place');
-    if (i === 0) this.u.uLampH.value = d?.h ?? 0;
-    if (!d) { l.intensity = 0; l.distance = 0; at.set(0, 0, 0, 0); return; }
-    this.u.uLampC.value[i]?.set(d.r, d.g, d.b);
-    // it hangs over the ground its holder stands on
-    const up = d.h + (d.shadow ? this.rise.at(d.shadow.x, d.shadow.y) : this.rise.at(d.x, d.y));
-    l.matrixWorld.setPosition(d.x, up / COS, d.y / SIN); l.color.setRGB(d.r, d.g, d.b); l.intensity = 1;
-    // its reach on the map, as far as it may be in the stretched scene (see LIT)
-    l.distance = d.radius / SIN;
-    // and for the shaders, its place on the map and 1 over its reach there
-    at.set(d.x, d.y, up, 1 / d.radius);
-  }
-
-  /**
-   * Set the scene's lights for the hour, and its lamps from the lights handed over that reach into the part of the map
-   * from (x0, y0) to (x1, y1), whose middle is (mx, my). True if one of them throws shadows.
-   */
-  private setLights(look: DioramaLook, x0: number, y0: number, x1: number, y1: number, mx: number, my: number): boolean {
-    // in the sun's shadow there is the sky's light alone; the sun brings the rest
-    const a = look.ambient, t = look.shadowTint, k = look.shadowAlpha;
-    this.sky.color.setRGB(a[0] * (1 - k * (1 - t[0])), a[1] * (1 - k * (1 - t[1])), a[2] * (1 - k * (1 - t[2])));
-    this.sun.color.setRGB(a[0] * k * (1 - t[0]), a[1] * k * (1 - t[1]), a[2] * k * (1 - t[2]));
-    // the lamps: only those whose light reaches into the view (and below it, where what stands south of the view rises
-    // into it), the nearest winning when there are too many, and the nearest that may throw shadows does. Every pixel
-    // works out every lamp that is lit, so one out of sight would cost as much as one in it
-    const lights = this.lights.filter(l => Math.hypot(Math.max(0, x0 - l.x, l.x - x1), Math.max(0, y0 - l.y, l.y - y1)) < l.radius)
-      .sort((p, q) => Math.hypot(p.x - mx, p.y - my) - p.radius - (Math.hypot(q.x - mx, q.y - my) - q.radius));
-    const first = lights.findIndex(l => l.shadow !== undefined);
-    let j = 1;
-    for (let i = 0; i < lights.length && j < LAMPS; i++) if (i !== first) this.lamp(j++, lights[i]);
-    for (; j < LAMPS; j++) this.lamp(j, undefined);
-    this.lamp(0, lights[first]);
-    const own = lights[first]?.shadow, ownAt = this.mu.lampCast.uOwn.value;
-    if (own) ownAt.set(own.x, own.y, own.r);
-    return first >= 0;
-  }
-
-  /** The hour's haze and light for the shaders, and the weather's: how hard it rains (0 indoors), the clouds, the wind. */
-  private setWeather(look: DioramaLook, rain: number): void {
-    const u = this.u, cam = this.eye.cam;
-    this.rains(rain > 0);
-    u.uMist.value = look.mist; u.uCloud.value = look.cloud; u.uWet.value = rain; u.uWind.value = look.wind; u.uSkyC.value.fromArray(look.sky);
-    const uv = u.uView.value; uv[0] = cam.x; uv[1] = cam.y; uv[2] = cam.viewW; uv[3] = cam.viewH;
-    const sc = this.sky.color, su = this.sun.color;
-    u.uSkyLight.value.set(sc.r, sc.g, sc.b); u.uSunLight.value.set(su.r, su.g, su.b);
-    u.uPlainLight.value.set(sc.r + su.r * 0.7, sc.g + su.g * 0.7, sc.b + su.b * 0.7);
   }
 
   /** Of the still scenery, draw only what may show, or throw a shadow that may, in the part of the map this frame can show. */
@@ -519,15 +412,16 @@ export class Diorama {
     if (cam.lens) { x0 = Math.min(x0, overRect.x); x1 = Math.max(x1, overRect.x + overRect.w); y0 = Math.min(y0, overRect.y); y1 = Math.max(y1, overRect.y + overRect.h + 160); }
 
     // 1. the lights and the weather
-    const cast = this.setLights(look, x0, y0, x1, y1, mx, my), rain = look.void ? 0 : look.rain;
-    this.setWeather(look, rain);
+    const cast = this.lights.set(look, { x0, y0, x1, y1 }, mx, my), rain = look.void ? 0 : look.rain;
+    this.rains(rain > 0);
+    this.lights.weather(look, rain, cam);
     const hills = this.rise;
     this.land.ready(r, look.void, hills.length ? { at: (x, y) => hills.at(x, y), steep: (x, y) => Math.hypot(...hills.slope(x, y)) > 0.8 } : undefined);
 
     // 2. the ground's shadows, seen from the camera, into a picture of their own, then softened: what throws a shadow is
     // laid on the ground the way the sun throws it, and again the way the shadow lamp does, and the soft dark where
     // things meet the ground is drawn beside them
-    this.aimSun(look.lean, look.reach);
+    this.lights.aimSun(look.lean, look.reach);
     const G = 2600, gx0 = mx - G, gx1 = mx + G, gy0 = my - G, gy1 = my + G / 2, level = this.groundB, ground: Drawn = hills.length ? hills : level;
     level.length = 0;
     const lay = (ax: number, ay: number, bx: number, by: number): void => level.quad(ax, ay, 0, bx, ay, 0, ax, by, 0, bx, by, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
@@ -546,7 +440,7 @@ export class Diorama {
     this.draw(this.stillCasters, 0, below); this.draw(this.casters, 0, below);
     if (cast) { this.draw(this.stillCasters, 1, below); this.draw(this.casters, 1, below); }
     this.draw(this.stillShadows, 0, below); this.draw(this.shadows, 0, below);
-    this.blur(s0, s1, 1.0);
+    this.passes.blur(s0, s1, 1.0);
     u.uShadow.value = s0.texture;
 
     // what the water and the wet ground show: everything standing on the stage, upside down under it
@@ -587,39 +481,14 @@ export class Diorama {
     }
     this.draw(this.glows);
 
-    // the picture the ink's lines go in
-    const li = this.mu.ink, gridW = cam.lens?.gridW ?? cam.viewW, gridH = cam.lens?.gridH ?? cam.viewH, lw = Math.ceil(gridW), lh = Math.ceil(gridH);
-    if (this.lines?.width !== lw || this.lines.height !== lh) {
-      this.lines?.dispose();
-      this.lines = new WebGLRenderTarget(lw, lh, { type: this.hdr ? HalfFloatType : UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: NearestFilter, magFilter: NearestFilter });
-    }
-    li.uScene.value = T.scene.texture; li.uInkDepth.value = T.ink.depthTexture; li.uInkId.value = T.ink.texture;
-    li.uNearFar.value.set(this.camera.near, this.camera.far); li.uPx.value.set(1 / gridW, 1 / gridH);
-
-    // 4. soft copies: one for what is out of focus, one of only the bright parts for the bloom
-    const [h0, h1] = T.half, [q0, q1] = T.quarter;
-    this.pass(h0, 'copy', T.scene.texture);
-    this.blur(h0, h1, 1.2);
-    this.pass(q0, 'bright', h0.texture);
-    this.blur(q0, q1, 1.0); this.blur(q0, q1, 2.2);
-    // the spell effects, solid and inked, in among everything by their depth. After the soft copies, so their flat
-    // colours stay crisp: bright as fire is, it does not bloom (the lights it gives do the glowing)
+    // 4. soft copies of the stage, and then the spell effects, solid and inked, in among everything by their depth. They come
+    // after the soft copies so their flat colours stay crisp: bright as fire is, it does not bloom (the lights it gives do the glowing)
+    this.passes.soften(T.scene);
     r.setRenderTarget(T.scene);
     this.toon.tallGrass.within(seen, STANDING);
     this.toon.draw(r, this.camera, T.scene.width, T.scene.height, T.scene.height / cam.viewH, eye.far, look.ambient);
 
-    // 5. put it together on the screen
-    this.pass(this.lines, 'ink', T.scene.texture);
-    const f = this.mu.final;
-    f.uInkLines.value = this.lines.texture;
-    f.uScene.value = T.scene.texture; f.uBlur.value = h0.texture; f.uBloom.value = q0.texture;
-    f.uDepth.value = T.scene.depthTexture; f.uInkDepth.value = T.ink.depthTexture; f.uInkId.value = T.ink.texture;
-    f.uNearFar.value.set(this.camera.near, this.camera.far);
-    f.uPx.value.set(1 / gridW, 1 / gridH);
-    // how far the focus is from the camera, along its view
-    f.uFocus.value.set(eye.depth(focus.x, focus.y, hills.at(focus.x, focus.y)), look.dofRange, look.dofFall);
-    f.uBloomK.value = look.bloom; f.uTime.value = time; f.uShaft.value = look.shaft; f.uVignette.value = look.vignette;
-    f.uRain.value = rain; f.uWind.value = look.wind; f.uGrade.value.fromArray(look.grade);
-    this.pass(null, 'final', T.scene.texture);
+    // 5. put it together on the screen, in focus as far from the camera as the focus is
+    this.passes.finish(T.scene, T.ink, this.camera, cam, look, rain, time, eye.depth(focus.x, focus.y, hills.at(focus.x, focus.y)));
   }
 }
