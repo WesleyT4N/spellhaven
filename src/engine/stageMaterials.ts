@@ -47,7 +47,7 @@ const PREMULT = { blending: CustomBlending, blendEquation: AddEquation, blendSrc
 /** Shadows overlap without getting darker: the darkest wins. */
 const DARKEST = { blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor };
 const DEPTH = { depthTest: true, depthWrite: true, depthFunc: LessEqualDepth };
-/** The ground is pushed a hair back, so a model's face lying on it (a room's floor) always wins and never flickers with it. It is drawn after the models, so where the two are still level the model stays. */
+/** The ground is pushed a hair back, so a model's face lying on it (a room's floor) always wins and never flickers with it. It is drawn after the models, and only what is nearer goes over them, so where the two are still level the model stays. */
 const BEHIND = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 };
 
 function shader(vertexShader: string, fragmentShader: string, uniforms: Uniforms, o: Record<string, unknown> = {}): RawShaderMaterial {
