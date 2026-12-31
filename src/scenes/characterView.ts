@@ -82,7 +82,7 @@ function mageClip(s: MageSheet, m: World['mage'], move: MageMove, floats: boolea
   return { clip, frame: m.state === 'dodge' || m.state === 'use' || clip.hold ? Math.min(at, clip.frames - 1) : at % clip.frames };
 }
 
-/** How much nearer than the mage his staff's glow is, in map pixels: more than the stage brings a card forward on raised ground (`CARD_NEARER` in stageShaders.ts), so the glow is never behind him. */
+/** How much nearer than the mage his staff's glow is, in map pixels: more than the stage brings a card forward on raised ground (`CARD_NEARER` in engine/shaders/common.ts), so the glow is never behind him. */
 const TIP_NEARER = 9;
 
 /**

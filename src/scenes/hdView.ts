@@ -6,7 +6,8 @@
 //
 // Every area is shown here, the tower's room too, and the numbers are Claude's picks.
 import { assetImage, drawable } from '../engine/assets';
-import { Diorama, eachCorner, type DioramaLook } from '../engine/diorama';
+import { Diorama, eachCorner } from '../engine/diorama';
+import type { DioramaLook } from '../engine/stageLook';
 import type { ToonFx } from '../engine/toonFx';
 import { H, view, type Ctx } from '../engine/gfx';
 import { areaH, areaW, TILE, type Area } from '../game/area';

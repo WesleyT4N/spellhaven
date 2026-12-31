@@ -1,7 +1,7 @@
 // The meadow: tufts of grass standing on the stage's lawns. Where they stand is read off the picture of the ground
 // itself (a tuft grows where its foot and the ground round it are painted as grass), so they keep to the painted edge of
 // every lawn and no map has to say where its grass is. They are planted once for an area and stay on the graphics card;
-// the wind, the feet that part them and the light on them are the shader's (VERT_MEADOW in stageShaders.ts).
+// the wind, the feet that part them and the light on them are the shader's (VERT_MEADOW in shaders/meadow.ts).
 
 /** Numbers for each corner of a tuft: where its foot is (x, y, and how high the ground stands there), and the pixel of the ground it takes its colour from. */
 export const TUFT_FLOATS = 5;
