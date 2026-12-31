@@ -22,7 +22,7 @@ const GROUND = new Plane(new Vector3(0, 1, 0), 0);
 
 export class StageCamera {
   readonly camera = new PerspectiveCamera(FOV, 1, 1, 2);
-  /** The camera the picture of the ground's shadows is made with: the same, but seeing further down (see `shadeAt` in stageShaders.ts). */
+  /** The camera the picture of the ground's shadows is made with: the same, but seeing further down (see `shadeAt` in shaders/common.ts). */
   readonly below = new Camera();
   /** The flat game's camera this frame. */
   cam: Cam = { x: 0, y: 0, viewW: 640, viewH: 384 };

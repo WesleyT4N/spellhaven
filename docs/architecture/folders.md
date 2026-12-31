@@ -151,7 +151,10 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/stageMaterials.ts` | A material for each of the stage's passes, the uniforms they share, and the noise picture |
 | `src/engine/stageGround.ts` | `StageGround`: the picture of the ground, where its water is, and the grass planted on it |
 | `src/engine/stageRise.ts` | `StageRise`: an area's hills and ledges as one mesh, and the shade they throw on the ground |
-| `src/engine/stageShaders.ts` | The HD stage's shaders |
+| `src/engine/stageLook.ts` | What a scene tells the stage about a frame's light and finish, as types: `DioramaLight`, `DioramaLook` |
+| `src/engine/stageLights.ts` | `StageLights`: the sky, the sun or moon and the lamps, set afresh each frame |
+| `src/engine/stagePasses.ts` | `StagePasses`: the passes that fill a whole picture, from the blur of the shadows to the finished picture on the screen |
+| `src/engine/stageShaders.ts`, `src/engine/shaders/` | The HD stage's shaders: the list of them and the rules they keep to, and a file for each part of the picture: `common.ts` (what they share, how the light adds up), `ground.ts`, `standing.ts` (cards, models, what floats), `shadows.ts`, `meadow.ts`, `finish.ts` (the passes that fill a picture) |
 | `src/engine/meadow.ts` | Where the lawns' grass stands, read off the picture of the ground, pure |
 | `src/engine/toonFx.ts` | `ToonFx`, the toon effects' particles as small inked 3D shapes on the stage, see [Spell effects](spells.md#spell-effects) |
 | `src/engine/tallGrass.ts` | `TallGrass`, tall grass on the stage as instanced blades: swaying, parted by feet, laid over by a breeze, burned from the tip down; only the tufts in view are sent |
