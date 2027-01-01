@@ -65,15 +65,32 @@ export const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
 const ROUND = [...SIDES, ...CORNERS] as const;
 
-/** Does the ground a prop blocks (or the tile a flat one covers) come within `pad` pixels of a point? */
+/** The ground a prop blocks, out from its spot: one with no footprint is judged by its spot, and one painted into the ground (Tobin's plots) by the tile it fills. */
+function footOf(p: Prop): { halfW: number; up: number; down: number } {
+  return p.solid ?? (isPlot(p) ? { halfW: TILE / 2, up: TILE / 2, down: TILE / 2 } : { halfW: 6, up: 6, down: 2 });
+}
+/** Does that ground come within `pad` pixels of a point? */
 function propNear(p: Prop, x: number, y: number, pad: number): boolean {
-  const s = p.solid;
-  // a prop with no footprint is judged by its spot; one painted into the ground (Tobin's plots) by the tile it fills
-  const halfW = s?.halfW ?? (isPlot(p) ? TILE / 2 : 6), up = s?.up ?? (isPlot(p) ? TILE / 2 : 6), down = s?.down ?? (isPlot(p) ? TILE / 2 : 2);
+  const { halfW, up, down } = footOf(p);
   const dx = Math.max(0, Math.abs(x - p.x) - halfW), dy = y < p.y ? Math.max(0, p.y - up - y) : Math.max(0, y - p.y - down);
   return Math.hypot(dx, dy) <= pad;
 }
 const isPlot = (p: Prop): boolean => p.sprite.startsWith('props/plot-soil');
+
+/** The cells of an area that something solid, or one of Tobin's plots, stands on (1 or 0 by cell number). Each prop marks the few cells round it. */
+function builtOn(a: Area): Uint8Array {
+  const cols = colsOf(a), rows = rowsOf(a), cell = LAND.cell, out = new Uint8Array(cols * rows);
+  for (const p of a.props) {
+    const plot = isPlot(p);
+    if (!p.solid && !plot) continue;
+    const pad = cell / 2 - (plot ? 1 : 2), { halfW, up, down } = footOf(p);
+    const cx1 = Math.min(cols - 1, Math.floor((p.x + halfW + pad) / cell)), cy1 = Math.min(rows - 1, Math.floor((p.y + down + pad) / cell));
+    for (let cy = Math.max(0, Math.floor((p.y - up - pad) / cell)); cy <= cy1; cy++) for (let cx = Math.max(0, Math.floor((p.x - halfW - pad) / cell)); cx <= cx1; cx++) {
+      if (propNear(p, (cx + 0.5) * cell, (cy + 0.5) * cell, pad)) out[cy * cols + cx] = 1;
+    }
+  }
+  return out;
+}
 
 /** What an area's ground can do, worked out once from its map: which cells grow tall grass, which can be dug, which are open water. */
 interface Lay { tall: Uint8Array; dig: Uint8Array; water: Uint8Array; answers: readonly Prop[] }
@@ -83,13 +100,14 @@ function layOf(a: Area): Lay {
   const had = lays.get(a);
   if (had) return had;
   const id = a.id, n = colsOf(a) * rowsOf(a), lay: Lay = { tall: new Uint8Array(n), dig: new Uint8Array(n), water: new Uint8Array(n), answers: a.props.filter(p => p.catches ?? p.stages) };
+  const built = builtOn(a);
   for (let i = 0; i < n; i++) {
     const { x, y } = cellMiddle(a, i), ground = terrainAtPx(a, x, y);
     if (ground === 'water') { lay.water[i] = 1; continue; }
     if (ground === 'cobble' || ground === 'planks' || ground === 'stone' || ground === 'rock') continue;
     if (steepIn(a, x - LAND.cell / 2, y - LAND.cell / 2, x + LAND.cell / 2, y + LAND.cell / 2)) continue;
     if (a.exits.some(e => x >= e.x0 - TILE && x <= e.x1 + TILE && y >= e.y0 - TILE && y <= e.y1 + TILE)) continue;
-    if (a.props.some(p => (p.solid || isPlot(p)) && propNear(p, x, y, isPlot(p) ? LAND.cell / 2 - 1 : LAND.cell / 2 - 2))) continue;
+    if (built[i]) continue;
     lay.dig[i] = 1;
     // tall grass: all of the cell on grass (its tile's corners), inside one of the patches, whose rim is ragged
     const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
