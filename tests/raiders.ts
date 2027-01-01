@@ -2,7 +2,7 @@
 // it is Wet, the Bark Ram breaks walls faster than it hurts people, the Balm Toad mends the monsters round it and
 // hurts nobody, the Briar Mother slams and calls Bramble Imps, and the Slag Golem stomps and hurls boulders. Each is
 // played alone on an open field so that a case shows one thing. (Weak and resisted elements: tests/monsters.ts and
-// tests/properties.ts. The raids' tables, the gates and the night's clock: tests/defense.ts.)
+// tests/properties/spells.ts. The raids' tables, the gates and the night's clock: tests/defense.ts.)
 import assert from 'node:assert/strict';
 import { alive, type Actor } from '../src/game/actors';
 import { isBoss, monsterRow } from '../src/game/data/monsters';
