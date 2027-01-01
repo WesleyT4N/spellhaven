@@ -5,7 +5,8 @@
 //
 // A test is a plain script of assertions, so it passes when its process ends with code 0. Every test runs even
 // after one has failed; what each printed is shown in name order once it ends, and the failed ones are listed
-// together at the bottom. A new file in tests/ is picked up without being listed anywhere.
+// together at the bottom. A new file in tests/ is picked up without being listed anywhere. (Those in tests/properties/ are
+// run by properties.ts, which lists them.)
 import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -26,7 +27,7 @@ if (unknown.length) {
 }
 const picked = asked.length ? all.filter(n => asked.includes(n)) : all;
 
-/** The property tests take far longer than any other file, so they run as one part per core (PROPS_PART in properties.ts). */
+/** The property tests take far longer than any other file, so they run as one part per core (PROPS_PART in properties/kit.ts). */
 const PARTS = Math.max(2, availableParallelism());
 interface Job { name: string; file: string; part?: string }
 const jobs: Job[] = picked.flatMap(n => n !== 'properties' ? [{ name: n, file: n }]

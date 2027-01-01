@@ -51,13 +51,18 @@ export function level(a: Area, cx: number, cy: number, rx: number, ry: number, h
 
 /** Lay the ground under an area's water, and `run` tiles of its banks, down at 0. `more` names corner points that are water only at times (what the tide covers). */
 export function sinkWater(a: Area, run = 1.5, more: readonly number[] = []): void {
-  const water = TERRAINS.indexOf('water'), at: Array<[number, number]> = [], put = (k: number): void => { at.push([k % (a.cols + 1), Math.floor(k / (a.cols + 1))]); };
-  a.corners.forEach((t, k) => { if (t === water) put(k); });
-  more.forEach(put);
-  if (!at.length) return;
+  const water = TERRAINS.indexOf('water'), across = a.cols + 1, wet = new Uint8Array(across * (a.rows + 1));
+  a.corners.forEach((t, k) => { if (t === water) wet[k] = 1; });
+  for (const k of more) wet[k] = 1;
+  if (!wet.includes(1)) return;
+  // ground further than this from every wet corner stays as it is, so only the corners that near a point are asked: this runs as the page opens
+  const reach = run + 0.8;
   shape(a, (x, y, had) => {
+    if (!had) return had;
     let near = Infinity;
-    for (const [wx, wy] of at) near = Math.min(near, Math.hypot(x - wx, y - wy));
+    for (let wy = Math.max(0, Math.ceil(y - reach)); wy <= Math.min(a.rows, y + reach); wy++) {
+      for (let wx = Math.max(0, Math.ceil(x - reach)); wx <= Math.min(a.cols, x + reach); wx++) if (wet[wy * across + wx]) near = Math.min(near, Math.hypot(x - wx, y - wy));
+    }
     return had * ease((near - 0.8) / run);
   });
 }
