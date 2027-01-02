@@ -2,7 +2,8 @@
 // events; a flight keeps the last minutes and no more, and starts afresh when the World is changed by hand; a film
 // shows the same World however it is reached; and a code comes back as the recording it was made of.
 import assert from 'node:assert/strict';
-import { Bot, DayOver } from '../src/dev/bot';
+import { Bot } from '../src/dev/bot';
+import { DayOver } from '../src/dev/walker';
 import { playWeek } from '../src/dev/week';
 import { askedOf, Film, Flight, intentsOf, LEG_STEPS, LEGS, markOf, Recorder, replay, stepsIn, tapeCode, tapeFromCode } from '../src/dev/recording';
 import { SHAPE_IDS } from '../src/game/data/spells';

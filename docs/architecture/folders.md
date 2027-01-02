@@ -196,7 +196,8 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/scriptCatalogue.ts` | What every entry of the game's script is, `checkScript`, and `storySpeaker`, who says each story speech |
 | `src/dev/scriptSync.ts` | Carrying the script to the script editor page and back, pure |
 | `src/dev/scriptPreview.ts` | The script editor page's pictures of the game, built into the page only |
-| `src/dev/bot.ts` | The week bot: a player made only of intents |
+| `src/dev/bot.ts` | `Bot`, the week bot: a player made only of intents. What it does with its hands, its spells and in a fight |
+| `src/dev/walker.ts` | `Walker`, what the bot is built on: a step of the World at a time, its counts, and finding its way through an area and from one to the next |
 | `src/dev/week.ts` | `playWeek`, the first week as the bot plays it, with the tower upgrades it orders, and its report |
 | `src/dev/hudCheck.ts` | The overlap check: every two parts of the HUD that paint the same pixels, and what runs off the screen |
 | `src/dev/jumps.ts` | The Jump to menu's starting points, made by playing the week with the bot |

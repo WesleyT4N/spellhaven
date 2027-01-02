@@ -7,7 +7,8 @@
 //   npm run week -- --log           every note the bot made on the way
 //   npm run week -- --lazy          a player who sets no defenses and brews nothing
 //   npm run week -- --hands 4       a player who pauses now and then in a fight; each number is a different one
-import { Bot, clock } from '../src/dev/bot';
+import { Bot } from '../src/dev/bot';
+import { clock } from '../src/dev/walker';
 import { playWeek } from '../src/dev/week';
 import { newGame } from '../src/game/world';
 
