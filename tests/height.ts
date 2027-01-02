@@ -23,9 +23,10 @@ import { builtArea } from '../src/game/here';
 import { newGame, newWorld } from '../src/game/world';
 import { WILDS } from '../src/features/growing/rules/tables';
 import { play } from '../src/dev/script';
+import type { Rise } from '../src/engine/hills';
 import { StageRise } from '../src/engine/stageRise';
 import { must } from '../src/must';
-import { ShaderMaterial } from 'three';
+import { ShaderMaterial, type BufferGeometry } from 'three';
 
 // ---- flat ground, and the space between the grid's points
 const plain = newArea('plain', 12, 10);
@@ -186,7 +187,7 @@ assert.ok(back.garden.plots[plotKey('hill', 13, 15)]?.growth === 3, 'one on leve
 // ---- what the stage draws of a hill: every square of the mesh the view touches and few more, however the view has moved,
 // each corner of it in the shade the whole map would have there, and into the shadows' picture every square with any shade and no other
 for (const a of [hill, town]) {
-  const wide = areaW(a), deep = areaH(a), lie = { w: wide, h: deep, step: RISE, at: (x: number, y: number) => heightAt(a, x, y) };
+  const wide = areaW(a), deep = areaH(a), lie = { key: a, w: wide, h: deep, step: RISE, at: (x: number, y: number) => heightAt(a, x, y) };
   const mesh = (): StageRise => { const r = new StageRise([new ShaderMaterial()], new ShaderMaterial()); r.lay(lie, null); return r; };
   const picked = (r: StageRise, mesh: number): number[] => { const g = must(r.meshes[mesh], 'its mesh').geometry, index = must(g.getIndex(), 'its index'); return Array.from({ length: g.drawRange.count }, (_, n) => index.getX(n)); };
   const read = (r: StageRise): { place: (k: number) => [number, number]; drawn: number[]; dark: number[]; shade: (k: number) => number } => {
@@ -219,6 +220,50 @@ for (const a of [hill, town]) {
     shady += squares.length / got.drawn.length;
   }
   assert.ok(shady > 0 && shady < 7, `${a.id}: some of the ground is in the hills' shade, and some is not`);
+}
+
+// every corner of a mesh knows how its ground rises, also where the mesh took it for level without asking
+for (const a of [hill, town, forest, beach]) {
+  const r = new StageRise([new ShaderMaterial()], new ShaderMaterial());
+  r.lay({ key: a, w: areaW(a), h: areaH(a), step: RISE, at: (x, y) => heightAt(a, x, y) }, null);
+  const geo = must(r.meshes[0], 'its mesh').geometry, at = geo.getAttribute('position'), rises = geo.getAttribute('aUV'), face = geo.getAttribute('aMisc');
+  let level = 0;
+  for (let k = 0; k < at.count; k++) {
+    const x = at.getX(k), y = at.getY(k), [gx, gy] = r.slope(x, y), where = `${a.id}: the corner at ${x},${y}`;
+    assert.ok(Math.abs(at.getZ(k) - heightAt(a, x, y)) < 1e-4 && Math.abs(rises.getX(k) - gx) < 1e-6 && Math.abs(rises.getY(k) - gy) < 1e-6, where);
+    const round = [-20, -10, 0, 10, 20].flatMap(dy => [-20, -10, 0, 10, 20].map(dx => heightAt(a, x + dx, y + dy)));
+    if (Math.min(...round) === Math.max(...round) && !face.getZ(k)) { level++; assert.equal(face.getW(k), 0, where); }
+  }
+  assert.ok(level > at.count / 5, `${a.id}: ${level} of its ${at.count} corners are on level ground`);
+}
+
+// coming back into an area lays the very mesh it had, in the sun of now; only the last few areas' are kept, and ground with a hole never is
+{
+  const fresh = (): StageRise => new StageRise([new ShaderMaterial()], new ShaderMaterial()), r = fresh();
+  const lie = (a: Area): Rise => ({ key: a, w: areaW(a), h: areaH(a), step: RISE, at: (x, y) => heightAt(a, x, y) });
+  const geo = (s: StageRise, n = 0): BufferGeometry => must(s.meshes[n], 'its mesh').geometry, part = { x0: 100, y0: 100, x1: 740, y1: 580 };
+  const seen = (s: StageRise, lean: number): unknown[] => { s.show(part); s.sun(lean, 1.5); return [geo(s).drawRange.count, geo(s, 1).drawRange.count, Array.from(must(geo(s, 1).getIndex(), 'its index').array).slice(0, geo(s, 1).drawRange.count)]; };
+  r.lay(lie(hill), null);
+  const first = geo(r);
+  seen(r, 0.62);
+  r.lay(lie(town), null);
+  assert.notEqual(geo(r), first);
+  r.lay(null, null);
+  assert.deepEqual([r.length, r.max, r.at(300, 300), geo(r).drawRange.count === first.drawRange.count], [0, 0, 0, false], 'flat ground has no mesh');
+  r.lay(lie(hill), null);
+  assert.equal(geo(r), first, 'the hill is as it was');
+  // (the sun has moved by less than it is looked at for, and yet the shade is this sun's and not the last one's)
+  const anew = fresh(); anew.lay(lie(hill), null);
+  assert.deepEqual(seen(r, 0.58), seen(anew, 0.58));
+  assert.deepEqual(geo(r, 1).getAttribute('aShade').array, geo(anew, 1).getAttribute('aShade').array);
+  for (const a of [town, forest, beach, newArea('plain', 12, 10)]) r.lay(lie(a), null);
+  r.lay(lie(hill), null);
+  assert.notEqual(geo(r), first, 'four areas later it is made again');
+  const hole = { x0: 200, y0: 200, x1: 240, y1: 220 }, whole = geo(r);
+  r.lay(lie(hill), hole);
+  assert.notEqual(geo(r), whole, 'a hole in it makes it another ground');
+  r.lay(lie(hill), null);
+  assert.equal(geo(r), whole);
 }
 
 // ---- a damaged save, with an area there is none of, a hill that has lost who was on it or a tower that has lost its upgrades, still opens without a throw

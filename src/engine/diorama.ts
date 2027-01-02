@@ -23,6 +23,7 @@ import {
 } from 'three';
 import { must } from '../must';
 import { isRecord } from '../guards';
+import type { Hole, Rise } from './hills';
 import { StageCamera, type Cam, type Part } from './stageCamera';
 import { StageGround } from './stageGround';
 import { StageLights } from './stageLights';
@@ -30,7 +31,7 @@ import { GlowList, QuadList, StillList, STRETCH, UNSTRETCH, type AtlasPoint, typ
 import { noisePicture, own, pixels, shared, stageMaterials, type StageMaterials } from './stageMaterials';
 import type { DioramaLight, DioramaLook } from './stageLook';
 import { sheet, StagePasses } from './stagePasses';
-import { StageRise, type Hole, type Rise } from './stageRise';
+import { StageRise } from './stageRise';
 import { STANDING, thrown } from './stageSeen';
 import { CARD } from './stageShaders';
 import { ToonFx } from './toonFx';
@@ -171,8 +172,8 @@ export class Diorama {
     for (const mat of [this.m.ground, this.m.card, this.m.final]) { mat.defines = on ? { WET: 1 } : {}; mat.needsUpdate = true; }
   }
 
-  /** Another area's ground came on: its grass is planted before the next picture is drawn. */
-  replant(): void { this.land.replant(); }
+  /** Another area's ground came on: its grass is planted before the next picture is drawn, unless what was planted for the same `ground` is still kept. */
+  replant(ground: object): void { this.land.replant(ground); }
 
   /** Someone stands here: the grass within `r` pixels leans away. */
   feet(x: number, y: number, r: number): void {
@@ -416,7 +417,7 @@ export class Diorama {
     this.rains(rain > 0);
     this.lights.weather(look, rain, cam);
     const hills = this.rise;
-    this.land.ready(r, look.void, hills.length ? { at: (x, y) => hills.at(x, y), steep: (x, y) => Math.hypot(...hills.slope(x, y)) > 0.8 } : undefined);
+    this.land.ready(r, look.void, hills.length ? { at: (x, y) => hills.at(x, y), steep: (x, y) => { const [gx, gy] = hills.slope(x, y); return Math.hypot(gx, gy) > 0.8; } } : undefined);
 
     // 2. the ground's shadows, seen from the camera, into a picture of their own, then softened: what throws a shadow is
     // laid on the ground the way the sun throws it, and again the way the shadow lamp does, and the soft dark where

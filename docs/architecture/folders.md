@@ -150,7 +150,9 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/stageSeen.ts` | Which quads of what is kept on the graphics card a frame can show: `SeenQuads`, and `ReadyPart`, the part of the map something was last made ready for |
 | `src/engine/stageMaterials.ts` | A material for each of the stage's passes, the uniforms they share, and the noise picture |
 | `src/engine/stageGround.ts` | `StageGround`: the picture of the ground, where its water is, and the grass planted on it |
-| `src/engine/stageRise.ts` | `StageRise`: an area's hills and ledges as one mesh, and the shade they throw on the ground |
+| `src/engine/stageRise.ts` | `StageRise`: the hills of the area shown, for everything the stage puts on them, and the meshes of the last few areas |
+| `src/engine/hills.ts` | `Hills`: one area's hills and ledges as a mesh, which squares of it a frame draws, and the shade they throw on the ground |
+| `src/engine/kept.ts` | `Kept`: what the stage made for the last few areas, kept for coming back |
 | `src/engine/stageLook.ts` | What a scene tells the stage about a frame's light and finish, as types: `DioramaLight`, `DioramaLook` |
 | `src/engine/stageLights.ts` | `StageLights`: the sky, the sun or moon and the lamps, set afresh each frame |
 | `src/engine/stagePasses.ts` | `StagePasses`: the passes that fill a whole picture, from the blur of the shadows to the finished picture on the screen |

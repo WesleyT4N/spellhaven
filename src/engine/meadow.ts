@@ -15,6 +15,10 @@ const BEYOND = 224;
 const STEP_X = 7, STEP_Y = 6;
 /** The patches are laid out afresh in each band of the map this deep. */
 const BAND = 32;
+/** How big the squares of the noise are that says where it is thick. */
+const THICK_X = 74, THICK_Y = 58;
+/** How likely a patch on the edge of a lawn is to have its tuft. */
+const EDGE = 0.85;
 
 export interface Planted {
   places: Float32Array; tufts: Uint8Array;
@@ -26,11 +30,15 @@ function hash(x: number, y: number, n: number): number {
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-/** Smooth noise over the map, 0 to 1: where the grass grows tall and where it is short. */
-function thick(x: number, y: number): number {
-  const cx = Math.floor(x), cy = Math.floor(y), fx = x - cx, fy = y - cy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-  const a = hash(cx, cy, 9), b = hash(cx + 1, cy, 9), c = hash(cx, cy + 1, 9), d = hash(cx + 1, cy + 1, 9);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+/** Smooth noise over a part of the map, 0 to 1: where the grass grows tall and where it is short. Its dice are thrown once for each of its squares, not again for every patch in one. */
+function thickness(x0: number, y0: number, x1: number, y1: number): (x: number, y: number) => number {
+  const left = Math.floor(x0 / THICK_X), top = Math.floor(y0 / THICK_Y), across = Math.floor(x1 / THICK_X) - left + 2, down = Math.floor(y1 / THICK_Y) - top + 2;
+  const dice = Float64Array.from({ length: across * down }, (_, i) => hash(left + i % across, top + Math.floor(i / across), 9));
+  return (mx, my) => {
+    const x = mx / THICK_X, y = my / THICK_Y, cx = Math.floor(x), cy = Math.floor(y), fx = x - cx, fy = y - cy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const i = (cy - top) * across + cx - left, a = dice[i] ?? 0, b = dice[i + 1] ?? 0, c = dice[i + across] ?? 0, d = dice[i + across + 1] ?? 0;
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
 }
 
 /** How the ground is painted at a pixel: 0 not grass, 1 the forest's dark floor, 2 a lawn. */
@@ -46,34 +54,39 @@ export interface Lie { at: (x: number, y: number) => number; steep: (x: number, 
 /** Plant an area whose ground is `px` (RGBA, w by h), flat unless it is given its `lie`. */
 export function plant(px: Uint8ClampedArray, w: number, h: number, lie?: Lie): Planted {
   // a pixel of the ground, on the map or beyond it (diorama.ts's ground shader repeats the edge tile the same way)
-  const wrap = (v: number, max: number): number => (v < 0 ? ((v % 32) + 32) % 32 : v >= max ? max - 32 + (v % 32) : v);
+  const wrap = (v: number, max: number): number => (v < 0 ? v & 31 : v >= max ? max - 32 + (v & 31) : v);
   const kind = (x: number, y: number): 0 | 1 | 2 => grassAt(px, (wrap(y, h) * w + wrap(x, w)) * 4);
   const x0 = -BEYOND, x1 = w + BEYOND, y0 = -BEYOND, y1 = h + BEYOND;
-  const found: number[] = [];
+  const thick = thickness(x0, y0, x1 + STEP_X, y1 + BAND), found: number[] = [];
   for (let ry = y0; ry < y1; ry += BAND) {
     for (let gy = ry; gy < ry + BAND && gy < y1; gy += STEP_Y) for (let gx = x0; gx < x1; gx += STEP_X) {
       const x = gx + Math.floor(hash(gx, gy, 1) * STEP_X), y = gy + Math.floor(hash(gx, gy, 2) * STEP_Y);
       const k = kind(x, y);
       // the whole foot of the tuft on grass, and none on a flower's or a stone's own pixels
       if (!k || !kind(x - 3, y) || !kind(x + 3, y) || !kind(x, y - 3) || !kind(x, y + 1)) continue;
-      if (lie?.steep(x, y)) continue;
       // a dark speck painted on a lawn is not the forest's floor
       if (k === 1 && (kind(x - 5, y) === 2 || kind(x + 5, y) === 2 || kind(x, y - 5) === 2)) continue;
-      const t = thick(x / 74, y / 58), north = !kind(x, y - 9), edge = north || !kind(x, y + 9) || !kind(x - 9, y) || !kind(x + 9, y);
       // thick in patches and along the lawn's edge, thin between them; little grows on the forest's floor
-      const chance = (edge ? 0.85 : t < 0.42 ? 0.08 : 0.3 + 1.7 * (t - 0.42)) * (k === 1 ? 0.45 : 1);
-      if (hash(gx, gy, 3) > chance) continue;
+      const t = thick(x, y), inner = t < 0.42 ? 0.08 : 0.3 + 1.7 * (t - 0.42), few = k === 1 ? 0.45 : 1, luck = hash(gx, gy, 3);
+      if (luck > Math.max(EDGE, inner) * few) continue;
+      const north = !kind(x, y - 9), edge = north || !kind(x, y + 9) || !kind(x - 9, y) || !kind(x + 9, y);
+      if (luck > (edge ? EDGE : inner) * few) continue;
+      // asked last, because it is the dearest to answer
+      if (lie?.steep(x, y)) continue;
       // along the lawn's far edge it stands up over the painted border, and hides that it is painted
       const tall = Math.min(TUFT_H, (north ? 11 : edge ? 7 : 4 + 8.5 * t) * (0.7 + 0.5 * hash(gx, gy, 4)));
       found.push(x, y, wrap(x, w), wrap(y, h), Math.floor(hash(gx, gy, 5) * TUFT_KINDS), tall);
     }
   }
   const count = found.length / 6, places = new Float32Array(count * 4 * TUFT_FLOATS), tufts = new Uint8Array(count * 4 * TUFT_BYTES);
-  for (let i = 0; i < count; i++) for (let c = 0; c < 4; c++) {
-    const n = i * 6, p = (i * 4 + c) * TUFT_FLOATS, b = (i * 4 + c) * TUFT_BYTES;
-    const x = found[n] ?? 0, y = found[n + 1] ?? 0;
-    places[p] = x; places[p + 1] = y; places[p + 2] = lie ? lie.at(x, y) : 0; places[p + 3] = found[n + 2] ?? 0; places[p + 4] = found[n + 3] ?? 0;
-    tufts[b] = c % 2; tufts[b + 1] = c < 2 ? 1 : 0; tufts[b + 2] = found[n + 4] ?? 0; tufts[b + 3] = Math.round((found[n + 5] ?? 0) * 16);
+  for (let i = 0; i < count; i++) {
+    const n = i * 6, x = found[n] ?? 0, y = found[n + 1] ?? 0, up = lie ? lie.at(x, y) : 0;
+    const fromX = found[n + 2] ?? 0, fromY = found[n + 3] ?? 0, which = found[n + 4] ?? 0, tall = Math.round((found[n + 5] ?? 0) * 16);
+    for (let c = 0; c < 4; c++) {
+      const p = (i * 4 + c) * TUFT_FLOATS, b = (i * 4 + c) * TUFT_BYTES;
+      places[p] = x; places[p + 1] = y; places[p + 2] = up; places[p + 3] = fromX; places[p + 4] = fromY;
+      tufts[b] = c % 2; tufts[b + 1] = c < 2 ? 1 : 0; tufts[b + 2] = which; tufts[b + 3] = tall;
+    }
   }
   return { places, tufts, count };
 }
