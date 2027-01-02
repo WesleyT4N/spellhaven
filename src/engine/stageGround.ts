@@ -2,11 +2,15 @@
 // out from the picture of the ground on the graphics card, the grass planted on its lawns (meadow.ts), and where its
 // water is. It is made once for each ground, not each frame.
 import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, Mesh, NearestFilter, WebGLRenderTarget, type Camera, type WebGLRenderer } from 'three';
+import { Kept } from './kept';
 import { plant, TUFT_BYTES, TUFT_FLOATS, TUFT_H, TUFT_W, type Lie } from './meadow';
 import type { Part } from './stageCamera';
 import { STRETCH } from './stageLists';
 import type { SharedUniforms, StageMaterials } from './stageMaterials';
 import { PLACE, SeenQuads, type Spread } from './stageSeen';
+
+/** The grass of one ground: its mesh, where each tuft stands, and which of them are drawn. */
+interface Lawn { mesh: Mesh; count: number; places: Float32Array; seen: SeenQuads }
 
 export class StageGround {
   /** The picture of the ground, if it came as a canvas (a loaded image has no relief and no grass). */
@@ -15,9 +19,9 @@ export class StageGround {
   private relief: WebGLRenderTarget | null = null; private banks: WebGLRenderTarget | null = null;
   /** Goes up with every new picture or water, and the one the relief was worked out for. */
   private version = 0; private workedOut = -1;
-  private grown = false;
-  /** The grass, where each tuft of it stands, and which of them are drawn. */
-  private lawn: { mesh: Mesh; count: number; places: Float32Array; seen: SeenQuads } | null = null;
+  /** The ground whose grass is to be seen to before the next picture, and the grass shown now (none where none grows). */
+  private bare: object | null = null; private lawn: Lawn | null = null;
+  private readonly lawns = new Kept<Lawn | null>(l => l?.mesh.geometry.dispose());
 
   /** `post` is the stage's mesh that fills a picture, and `flat` the camera it is drawn with. */
   constructor(private readonly u: SharedUniforms, private readonly m: StageMaterials, private readonly post: Mesh, private readonly flat: Camera) {}
@@ -26,8 +30,8 @@ export class StageGround {
   picture(src: TexImageSource): void { this.version++; this.pic = src instanceof HTMLCanvasElement ? src : null; }
   /** Which corners of the map are water, as a grid of 0 to 255. */
   water(w: number, h: number, data: Uint8Array): void { this.version++; this.wet = { w, h, data }; }
-  /** Its grass is planted before the next picture is drawn. */
-  replant(): void { this.grown = false; }
+  /** The grass of this `ground` is the one to show from the next picture on: planted then, or the grass it had if that is kept. */
+  replant(ground: object): void { this.bare = ground; }
   /** The graphics card lost what was drawn on it: work the relief out again. */
   lost(): void { this.workedOut = -1; }
 
@@ -62,25 +66,27 @@ export class StageGround {
       u.uBanks.value = null;
       u.uRelief.value = this.relief.texture;
     }
-    if (!this.grown) {
-      this.grown = true;
-      const px = room ? undefined : pic.getContext('2d')?.getImageData(0, 0, pic.width, pic.height).data;
-      const p = px ? plant(px, pic.width, pic.height, lie) : null;
-      this.lawn?.mesh.geometry.dispose(); this.lawn = null;
-      if (p?.count) {
-        const geo = new BufferGeometry(), places = new InterleavedBuffer(p.places, TUFT_FLOATS);
-        geo.setAttribute('position', new InterleavedBufferAttribute(places, 3, 0));
-        geo.setAttribute('aFrom', new InterleavedBufferAttribute(places, 2, 3));
-        geo.setAttribute('aTuft', new BufferAttribute(p.tufts, TUFT_BYTES));
-        const mesh = new Mesh(geo, this.m.meadow), stand = new Float32Array(p.count * PLACE);
-        mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.matrix.copy(STRETCH); mesh.matrixWorldNeedsUpdate = true;
-        for (let i = 0; i < p.count; i++) {
-          const at = i * 4 * TUFT_FLOATS, x = p.places[at] ?? 0, y = p.places[at + 1] ?? 0;
-          stand.set([x - TUFT_W / 2, y, x + TUFT_W / 2, y, Math.abs(p.places[at + 2] ?? 0) + TUFT_H], i * PLACE);
-        }
-        this.lawn = { mesh, count: p.count, places: stand, seen: new SeenQuads(geo, p.count) };
-      }
+    if (this.bare) {
+      this.lawn = room ? null : this.lawns.of(this.bare, () => this.grow(pic, lie));
+      this.bare = null;
     }
+  }
+
+  /** Plant the grass of the ground `pic` shows. */
+  private grow(pic: HTMLCanvasElement, lie?: Lie): Lawn | null {
+    const px = pic.getContext('2d')?.getImageData(0, 0, pic.width, pic.height).data, p = px && plant(px, pic.width, pic.height, lie);
+    if (!p?.count) return null;
+    const geo = new BufferGeometry(), places = new InterleavedBuffer(p.places, TUFT_FLOATS);
+    geo.setAttribute('position', new InterleavedBufferAttribute(places, 3, 0));
+    geo.setAttribute('aFrom', new InterleavedBufferAttribute(places, 2, 3));
+    geo.setAttribute('aTuft', new BufferAttribute(p.tufts, TUFT_BYTES));
+    const mesh = new Mesh(geo, this.m.meadow), stand = new Float32Array(p.count * PLACE);
+    mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.matrix.copy(STRETCH); mesh.matrixWorldNeedsUpdate = true;
+    for (let i = 0; i < p.count; i++) {
+      const at = i * 4 * TUFT_FLOATS, x = p.places[at] ?? 0, y = p.places[at + 1] ?? 0, k = i * PLACE;
+      stand[k] = x - TUFT_W / 2; stand[k + 1] = y; stand[k + 2] = x + TUFT_W / 2; stand[k + 3] = y; stand[k + 4] = Math.abs(p.places[at + 2] ?? 0) + TUFT_H;
+    }
+    return { mesh, count: p.count, places: stand, seen: new SeenQuads(geo, p.count) };
   }
 
   /** Draw the grass this part of the map may show, into the target already set. */

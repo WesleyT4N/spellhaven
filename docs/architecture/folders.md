@@ -150,7 +150,9 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/engine/stageSeen.ts` | Which quads of what is kept on the graphics card a frame can show: `SeenQuads`, and `ReadyPart`, the part of the map something was last made ready for |
 | `src/engine/stageMaterials.ts` | A material for each of the stage's passes, the uniforms they share, and the noise picture |
 | `src/engine/stageGround.ts` | `StageGround`: the picture of the ground, where its water is, and the grass planted on it |
-| `src/engine/stageRise.ts` | `StageRise`: an area's hills and ledges as one mesh, and the shade they throw on the ground |
+| `src/engine/stageRise.ts` | `StageRise`: the hills of the area shown, for everything the stage puts on them, and the meshes of the last few areas |
+| `src/engine/hills.ts` | `Hills`: one area's hills and ledges as a mesh, which squares of it a frame draws, and the shade they throw on the ground |
+| `src/engine/kept.ts` | `Kept`: what the stage made for the last few areas, kept for coming back |
 | `src/engine/stageLook.ts` | What a scene tells the stage about a frame's light and finish, as types: `DioramaLight`, `DioramaLook` |
 | `src/engine/stageLights.ts` | `StageLights`: the sky, the sun or moon and the lamps, set afresh each frame |
 | `src/engine/stagePasses.ts` | `StagePasses`: the passes that fill a whole picture, from the blur of the shadows to the finished picture on the screen |
@@ -194,7 +196,8 @@ What every file is for, one row a file. A PR that adds, moves or deletes one cha
 | `src/dev/scriptCatalogue.ts` | What every entry of the game's script is, `checkScript`, and `storySpeaker`, who says each story speech |
 | `src/dev/scriptSync.ts` | Carrying the script to the script editor page and back, pure |
 | `src/dev/scriptPreview.ts` | The script editor page's pictures of the game, built into the page only |
-| `src/dev/bot.ts` | The week bot: a player made only of intents |
+| `src/dev/bot.ts` | `Bot`, the week bot: a player made only of intents. What it does with its hands, its spells and in a fight |
+| `src/dev/walker.ts` | `Walker`, what the bot is built on: a step of the World at a time, its counts, and finding its way through an area and from one to the next |
 | `src/dev/week.ts` | `playWeek`, the first week as the bot plays it, with the tower upgrades it orders, and its report |
 | `src/dev/hudCheck.ts` | The overlap check: every two parts of the HUD that paint the same pixels, and what runs off the screen |
 | `src/dev/jumps.ts` | The Jump to menu's starting points, made by playing the week with the bot |

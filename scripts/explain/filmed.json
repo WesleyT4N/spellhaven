@@ -75,23 +75,23 @@
   },
   "assets": {
     "assets.md": "5b833c25f66d",
-    "hd-stage.md": "ba7ec2e778db",
+    "hd-stage.md": "78a138095aa6",
     "ink-outlines.md": "04662e02f6a3",
     "ground-shadows.md": "7732cf6f6d40",
     "sound.md": "155a936a0bd2",
     "asset-lab.md": "79d938c9e0cd"
   },
   "overview": {
-    "../ARCHITECTURE.md": "4ce62cbaf258"
+    "../ARCHITECTURE.md": "4a9bc1ffaa69"
   },
   "the-script": {
     "script.md": "e34a0b7b22e7"
   },
   "build-testing": {
     "build.md": "cb987fa5d833",
-    "testing.md": "50d50bf136ec",
+    "testing.md": "3264a92aa490",
     "releases.md": "de8cf10cd77c",
-    "verification-tools.md": "7de90a18ef6a"
+    "verification-tools.md": "5e8b82978056"
   },
   "stand-ins": {
     "not-here-yet.md": "85f5bca647f0"

@@ -87,7 +87,7 @@ export class HdView {
     this.time = step / 60; this.focus = focus;
     if (area !== this.area || ground !== this.groundPic) {
       // the tide draws the beach's ground again as it comes and goes, but only over sand: the grass stays as it is
-      if (!area.sea || area.id !== this.area?.id) st.replant();
+      if (!area.sea || area.id !== this.area?.id) st.replant(area);
       this.area = area; this.groundPic = ground;
       st.picture('ground', ground, areaW(area), areaH(area));
       const w = area.cols + 1, h = area.rows + 1, wet = new Uint8Array(w * h);
@@ -95,7 +95,7 @@ export class HdView {
       st.grid('water', w, h, wet);
       this.backdrop = indoors ? [] : makeBackdrop(area);
       const well = area.props.find(p => p.opening), open = well?.opening;
-      st.lie(area.heights ? { w: areaW(area), h: areaH(area), step: RISE, at: (x, y) => heightAt(area, x, y) } : null,
+      st.lie(area.heights ? { key: area.heights, w: areaW(area), h: areaH(area), step: RISE, at: (x, y) => heightAt(area, x, y) } : null,
         well && open ? { x0: well.x - open.halfW, y0: well.y - open.up, x1: well.x + open.halfW, y1: well.y } : null);
       this.effects.refit();
     }

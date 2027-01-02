@@ -33,8 +33,9 @@ import { hasUpgrade, orderBlock, ordersOpen } from '../game/upgrades';
 import { TWIN_RUNES } from '../game/data/skills';
 import { runeSlots } from '../game/runes';
 import { hasSkill, learnBlock } from '../game/skills';
-import { Bot, type Shot, type Tally } from './bot';
+import { Bot, type Shot } from './bot';
 import { must } from '../must';
+import type { Tally } from './walker';
 
 export interface DayReport {
   day: number; ended: number; reason: string; gold: number; goldGained: number; xp: number;
